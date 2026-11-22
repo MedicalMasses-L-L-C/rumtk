@@ -21,7 +21,7 @@
 use crate::components::form::Forms;
 pub use crate::css::DEFAULT_OUT_CSS_DIR;
 use crate::pages::UserPages;
-pub use crate::utils::defaults::DEFAULT_LOCAL_LISTENING_ADDRESS;
+pub use crate::utils::defaults::{DEFAULT_LISTENING_PORT, DEFAULT_LOCAL_LISTENING_ADDRESS};
 use crate::utils::matcher::*;
 use crate::{rumtk_web_api_process, rumtk_web_get_config, SharedAppState};
 use crate::{rumtk_web_fetch, RUMString};
@@ -39,18 +39,18 @@ use tower_http::services::ServeDir;
 
 pub const DEFAULT_UPLOAD_LIMIT: usize = 10240;
 
-pub fn build_context<'a, F>(
+pub fn build_context<F>(
     ip: RUMString,
     port: u16,
-    app_components: AppComponents<'a>,
+    app_components: AppComponents<'static>,
     app_switches: AppSwitches,
     app_state: SharedAppState,
     logic: F
-) -> AppContext<'a, F>
+) -> AppContext<F>
 where
-    F: Future<Output = RUMResult<()>>, F: std::default::Default
+    F: Future<Output = RUMResult<()>>
 {
-    AppContext::<'a, F>::default()
+    AppContext::<F>::new()
         .register_ip(ip)
         .register_port(port)
         .register_logic(logic)
@@ -59,7 +59,7 @@ where
         .register_state(app_state)
 }
 
-async fn create_listener<F>(ctx: &AppContext<'_, F>) -> RUMResult<RUMTcpListener>
+async fn create_listener<F>(ctx: &AppContext<F>) -> RUMResult<RUMTcpListener>
 where
     F: Future<Output = RUMResult<()>>,
 {
@@ -75,7 +75,7 @@ where
     Ok(listener)
 }
 
-pub async fn run_app<F>(ctx: AppContext<'_, F>) -> RUMResult<()>
+pub async fn run_app<F>(ctx: AppContext<F>) -> RUMResult<()>
 where
     F: Future<Output = RUMResult<()>>,
 {
@@ -259,45 +259,56 @@ impl<const N: usize> From<[bool; N]> for AppSwitches {
 ///
 ///
 #[derive(Default, Debug, Clone)]
-pub struct AppContext<'a, F: Future<Output = RUMResult<()>>> {
+pub struct AppContext<F: Future<Output = RUMResult<()>>> {
     pub ip: RUMString,
     pub port: u16,
     pub logic: Option<F>,
-    pub components: AppComponents<'a>,
+    pub components: AppComponents<'static>,
     pub switches: AppSwitches,
     pub state: SharedAppState,
 }
 
-impl<'a, F> AppContext<'a, F>
+impl<F> AppContext<F>
 where
     F: Future<Output = RUMResult<()>>
 {
-    pub fn register_ip(mut self, ip: RUMString) -> AppContext<'a, F> {
+    pub fn new() -> AppContext<F> {
+        AppContext {
+            ip: RUMString::default(),
+            port: DEFAULT_LISTENING_PORT.parse().unwrap_or_default(),
+            logic: None,
+            components: AppComponents::default(),
+            switches: AppSwitches::default(),
+            state: SharedAppState::default(),
+        }
+    }
+
+    pub fn register_ip(mut self, ip: RUMString) -> AppContext<F> {
         self.ip = ip;
         self
     }
 
-    pub fn register_port(mut self, port: u16) -> AppContext<'a, F> {
+    pub fn register_port(mut self, port: u16) -> AppContext<F> {
         self.port = port;
         self
     }
 
-    pub fn register_logic(mut self, logic: F) -> AppContext<'a, F> {
+    pub fn register_logic(mut self, logic: F) -> AppContext<F> {
         self.logic = Some(logic);
         self
     }
 
-    pub fn register_components(mut self, components: AppComponents<'a>) -> AppContext<'a, F> {
+    pub fn register_components(mut self, components: AppComponents<'static>) -> AppContext<F> {
         self.components = components;
         self
     }
 
-    pub fn register_switches(mut self, switches: AppSwitches) -> AppContext<'a, F> {
+    pub fn register_switches(mut self, switches: AppSwitches) -> AppContext<F> {
         self.switches = switches;
         self
     }
 
-    pub fn register_state(mut self, state: SharedAppState) -> AppContext<'a, F> {
+    pub fn register_state(mut self, state: SharedAppState) -> AppContext<F> {
         self.state = state;
         self
     }
@@ -894,11 +905,7 @@ macro_rules! rumtk_web_run_app {
             [$($(#[$field_meta])* $field_name : $field_typ),*],
             $app_components,
             $switches,
-            |
-                _args: &RUMTKInterfaceArgs,
-                _app_components: &$crate::utils::app::SafeAppComponents,
-                _app_switches: &$crate::utils::app::SafeAppSwitches
-            | -> rumtk_core::base::RUMResult<()> { Ok(()) }
+            async || -> rumtk_core::base::RUMResult<()> { Ok(()) }
         )
     }};
     (
@@ -954,7 +961,7 @@ macro_rules! rumtk_web_run_app {
     (
         @collect [$($cli_args:tt)*],
         $app_components:expr,
-        $switches:expr,
+        $app_switches:expr,
         $hook:expr $(,)?
     ) => {{
         use rumtk_core::base::RUMResult;
@@ -968,6 +975,7 @@ macro_rules! rumtk_web_run_app {
         use $crate::utils::app::{
             DEFAULT_OUT_CSS_DIR,
             DEFAULT_LOCAL_LISTENING_ADDRESS,
+            DEFAULT_LISTENING_PORT,
             DEFAULT_UPLOAD_LIMIT
         };
         use $crate::utils::app::{
@@ -978,6 +986,7 @@ macro_rules! rumtk_web_run_app {
             run_app,
             build_context
         };
+        use clap;
 
         rumtk_cli_process!(
             @collect [$($cli_args)*]
@@ -1014,15 +1023,15 @@ macro_rules! rumtk_web_run_app {
             #[arg(long, default_value = DEFAULT_OUT_CSS_DIR)]
             css_source_dir: RUMString,
             ///
-            /// Is the interface meant to be bound to the loopback address and remain hidden from the
-            /// outside world.
+            /// IP address to bind!
             ///
-            /// It follows the format ```IPv4:port``` and it is a string.
-            ///
-            /// If a NIC IP is defined via `--ip`, that value will override this flag.
-            ///
-            #[arg(short, long, default_value = DEFAULT_LISTENING_ADDRESS)]
+            #[arg(short, long, default_value = DEFAULT_LOCAL_LISTENING_ADDRESS)]
             ip: RUMString,
+            ///
+            /// Port to bind!
+            ///
+            #[arg(short, long, default_value = DEFAULT_LISTENING_PORT, value_parser = clap::value_parser!(u16).range(1024..=65535))]
+            port: u16,
             ///
             /// Specify the size limit for a file upload post request.
             ///
@@ -1038,26 +1047,26 @@ macro_rules! rumtk_web_run_app {
             Direct(|args: &RUMTKInterfaceArgs| -> RUMResult<()> {
                 let state = rumtk_web_load_conf!(&*args);
 
-                let mut context = build_context::<()>(
+                let mut context = build_context(
                     args.ip.clone(),
                     args.port.clone(),
-                    $app_components,
-                    $switches,
+                    $app_components.clone(),
+                    $app_switches.clone(),
                     state,
-                    $logic
+                    $hook()
                 );
 
-                rumtk_web_init_pages!(app_components.pages.clone());
-                rumtk_web_init_forms!(app_components.forms.clone(), state);
-                rumtk_web_init_api_endpoints!(app_components.apis.clone());
+                rumtk_web_init_pages!(context.components.pages.clone());
+                rumtk_web_init_forms!(context.components.forms.clone(), context.state);
+                rumtk_web_init_api_endpoints!(context.components.apis.clone());
                 rumtk_web_compile_css_bundle!(
                     &args.css_source_dir,
-                    &args.skip_default_css | switches.skip_default_css
+                    &args.skip_default_css | context.switches.skip_default_css
                 );
 
                 rumtk_web_init_job_manager!(&args.threads);
 
-                let task = run_app(args.ip.clone(), $hook, state);
+                let task = run_app(context);
                 rumtk_resolve_task!(task)
             })
         );

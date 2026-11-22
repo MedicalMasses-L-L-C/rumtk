@@ -31,8 +31,11 @@ pub static DEFAULT_TEXT_MAP: ConstTextMap = phf_ordered_map!();
 /*
    IP
 */
-pub const DEFAULT_LOCAL_LISTENING_ADDRESS: &str = "127.0.0.1:3000";
-pub const DEFAULT_OUTBOUND_LISTENING_ADDRESS: &str = "0.0.0.0:3000";
+pub const DEFAULT_LOCAL_LISTENING_ADDRESS: &str = "127.0.0.1";
+pub const DEFAULT_LOCAL_LISTENING_ADDRESS_PORT: &str = "127.0.0.1:3000";
+pub const DEFAULT_OUTBOUND_LISTENING_ADDRESS: &str = "0.0.0.0";
+pub const DEFAULT_OUTBOUND_LISTENING_ADDRESS_PORT: &str = "0.0.0.0:3000";
+pub const DEFAULT_LISTENING_PORT: &str = "3000";
 
 /*
    Misc
