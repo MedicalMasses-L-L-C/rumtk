@@ -696,7 +696,34 @@ macro_rules! rumtk_web_register_app_switches {
 }
 
 ///
+/// Initializes a Context structure used for runtime configuration of the app in addition to the
+/// JSON configuration.
 ///
+/// ## Usage Examples
+/// ```
+/// use rumtk_web::{rumtk_web_register_app_context, rumtk_web_register_app_switches};
+/// use rumtk_web::utils::app::{AppComponents, AppSwitches};
+///
+/// rumtk_web_register_app_context!();
+/// rumtk_web_register_app_context!(AppComponents::default());
+/// rumtk_web_register_app_context!(AppComponents::default(), AppSwitches::default());
+/// rumtk_web_register_app_context!(AppComponents::default(), AppSwitches::default(), 3001);
+/// rumtk_web_register_app_context!(AppComponents::default(), AppSwitches::default(), 3001, async || Ok(()));
+/// ```
+///
+/// ## Usage Signature
+/// Below are the supported macro signatures:
+///
+///     - ()
+///     - ( app_components )
+///     - ( app_components, app_switches )
+///     - ( app_components, app_switches, port )
+///     - ( app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+///
+/// ## Note
+/// In some cases, this struct is used to override the typical behavior since the `ip`, `port`, and
+/// `logic` fields are initialized only once. Meaning, we can route the system to use specific ports
+/// during testing or statically in the program and follow the CLI arguments all other times.
 ///
 #[macro_export]
 macro_rules! rumtk_web_register_app_context {
@@ -891,6 +918,31 @@ macro_rules! rumtk_web_register_app_context {
 ///     );
 /// ```
 ///
+/// ### Example of Usage
+/// ```
+/// use rumtk_web::{rumtk_web_run_app, rumtk_web_register_app_switches};
+/// use rumtk_web::utils::app::{AppComponents, AppSwitches};
+///
+/// //Requesting to immediately exit instead of indefinitely serving pages so this example can be used as a unit test.
+/// let skip_serve = true;
+/// let skip_default_css = false;
+/// let app_switches = rumtk_web_register_app_switches!(
+///     skip_serve, //Omit in production code. This is used so that this example can work as a unit test.
+///     skip_default_css //Omit in production code. This is used so that this example can work as a unit test.
+/// );
+///
+/// rumtk_web_run_app!();
+/// rumtk_web_run_app!([]);
+/// rumtk_web_run_app!([#[arg(long)] extra: bool]);
+/// rumtk_web_run_app!(AppComponents::default(), app_switches);
+/// rumtk_web_run_app!(AppComponents::default(), app_switches, 3001);
+/// rumtk_web_run_app!(AppComponents::default(), app_switches, 3001, async || Ok(()));
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default());
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches);
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches, 3001);
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches, 3001, async || Ok(()));
+/// ```
+///
 /// ## Signatures & Usages
 ///
 /// This is a complex macro that is trying to be backwards compatible with the old prescribed way
@@ -903,10 +955,12 @@ macro_rules! rumtk_web_register_app_context {
 ///     - ( pretty: bool )
 ///     - ( pretty: bool, app_components )
 ///     - ( pretty: bool, app_components, app_switches )
-///     - ( pretty: bool, app_components, app_switches, |_args: &RUMTKInterfaceArgs, _app_components: &$crate::utils::app::SafeAppComponents, _app_switches: &$crate::utils::app::SafeAppSwitches | -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+///     - ( pretty: bool, app_components, app_switches, port )
+///     - ( pretty: bool, app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
 ///     - ( app_components )
 ///     - ( app_components, app_switches )
-///     - ( app_components, app_switches, |_args: &RUMTKInterfaceArgs, _app_components: &$crate::utils::app::SafeAppComponents, _app_switches: &$crate::utils::app::SafeAppSwitches | -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+///     - ( app_components, app_switches, port )
+///     - ( app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
 ///
 #[macro_export]
 macro_rules! rumtk_web_run_app {
