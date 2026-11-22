@@ -701,28 +701,26 @@ macro_rules! rumtk_web_register_app_switches {
 #[macro_export]
 macro_rules! rumtk_web_register_app_context {
     (  ) => {{
-        use $crate::utils::app::AppContext;
-
-        AppContext::default()
+        $crate::rumtk_web_register_app_context!($crate::utils::app::AppComponents::default())
     }};
     (
         $app_components:expr
     ) => {{
-        rumtk_web_register_app_context!(
+        $crate::rumtk_web_register_app_context!(
             $app_components,
             $crate::rumtk_web_register_app_switches!(),
-            $crate::utils::app::DEFAULT_LISTENING_PORT.parse::<u16>::().unwrap_or_default(),
+            $crate::utils::app::DEFAULT_LISTENING_PORT.parse::<u16>().unwrap_or_default(),
             async || -> rumtk_core::base::RUMResult<()> { Ok(()) }
         )
     }};
     (
         $app_components:expr,
-        $app_switches:expr,
+        $app_switches:expr $(,)?
     ) => {{
-        rumtk_web_register_app_context!(
+        $crate::rumtk_web_register_app_context!(
             $app_components,
             $app_switches,
-            $crate::utils::app::DEFAULT_LISTENING_PORT.parse::<u16>::().unwrap_or_default(),
+            $crate::utils::app::DEFAULT_LISTENING_PORT.parse::<u16>().unwrap_or_default(),
             async || -> rumtk_core::base::RUMResult<()> { Ok(()) }
         )
     }};
@@ -731,7 +729,7 @@ macro_rules! rumtk_web_register_app_context {
         $app_switches:expr,
         $port:expr
     ) => {{
-        rumtk_web_register_app_context!(
+        $crate::rumtk_web_register_app_context!(
             $app_components,
             $app_switches,
             $port,
@@ -746,10 +744,10 @@ macro_rules! rumtk_web_register_app_context {
     ) => {{
         use $crate::utils::app::AppContext;
 
-        AppContext::default()
-            .init_components($app_components)
-            .init_switches($app_switches)
-            .init_port(port)
+        AppContext::new()
+            .init_components($app_components.clone())
+            .init_switches($app_switches.clone())
+            .init_port($port)
             .init_logic($hook())
     }};
 }
@@ -925,7 +923,7 @@ macro_rules! rumtk_web_run_app {
         $hook:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ,)*],
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
             $crate::rumtk_web_register_app_context!($app_components, $switches, $port, $hook)
         )
     }};
@@ -942,7 +940,7 @@ macro_rules! rumtk_web_run_app {
     ) => {{
         use rumtk_core;
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ,)*],
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
             $crate::rumtk_web_register_app_context!($app_components, $switches, $port)
         )
     }};
@@ -958,7 +956,7 @@ macro_rules! rumtk_web_run_app {
     ) => {{
         use rumtk_core;
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ),*],
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
             $crate::rumtk_web_register_app_context!($app_components, $switches)
         )
     }};
@@ -972,7 +970,7 @@ macro_rules! rumtk_web_run_app {
         $app_components:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ),*],
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
             $crate::rumtk_web_register_app_context!($app_components)
         )
     }};
@@ -985,7 +983,7 @@ macro_rules! rumtk_web_run_app {
         ] $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            @collect [$($(#[$field_meta])* $field_name : $field_typ),*],
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
             $crate::rumtk_web_register_app_context!()
         )
     }};
@@ -1125,7 +1123,6 @@ macro_rules! rumtk_web_run_app {
                 let context = $context
                     .init_ip(args.ip.clone())
                     .init_port(args.port.clone())
-                    .init_logic($hook())
                     .init_state(state);
 
                 rumtk_web_init_pages!(context.components.pages.clone());
