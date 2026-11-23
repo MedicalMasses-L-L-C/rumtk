@@ -260,7 +260,6 @@ pub mod cli_utils {
         // Create an unbuffered File handle from file descriptor 1 (stdout)
         let locked = stdout().lock();
         let stdout_fd = locked.as_raw_fd();
-        println!("stdin_fd: {}", stdout_fd);
 
         let mut file = BufWriter::new(unsafe { std::fs::File::from_raw_fd(stdout_fd) });
 
