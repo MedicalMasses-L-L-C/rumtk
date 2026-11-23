@@ -48,7 +48,7 @@ use std::sync::OnceLock;
 use rumtk_arena::base::RUMString;
 
 ////////////////////// Expressions /////////////////////////////////
-pub const REGEX_ANSI_ESCAPE_SEQUENCES: &str = r"(?:\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[\[(][0-?]*[ -/]*[@-~]|[@-Z\\-_])|(\x1b((\[\??\d+[hl])|([=<>a-kzNM78])|([\(\)][a-b0-2])|(\[\d{0,2}[ma-dgkjqi])|(\[\d+;\d+[hfy]?)|(\[;?[hf])|(#[3-68])|([01356]n)|(O[mlnp-z]?)|(/Z)|(\d+)|(\[\?\d;\d0c)|(\d;\dR)|([A-Z]*)|)|\\x1b((\[\??\d+[hl])|([=<>a-kzNM78])|([\(\)][a-b0-2])|(\[\d{0,2}[ma-dgkjqi])|(\[\d+;\d+[hfy]?)|(\[;?[hf])|(#[3-68])|([01356]n)|(O[mlnp-z]?)|(/Z)|(\d+)|(\[\?\d;\d0c)|(\d;\dR)|([A-Z]*)|))";
+pub const REGEX_ANSI_ESCAPE_SEQUENCES: &str = r"([\x1b\x9b](?:\][^\x07\x1b]*(?:\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[\[(][0-?]*[ -/]*[@-~]|[@-Z\\-_])|\x1b((\[\??\d+[hl])|([=<>a-kzNM78])|([\(\)][a-b0-2])|(\[\d{0,2}[ma-dgkjqi])|(\[\d+;\d+[hfy]?)|(\[;?[hf])|(#[3-68])|([01356]n)|(O[mlnp-z]?)|(/Z)|(\d+)|(\[\?\d;\d0c)|(\d;\dR)|([A-Z]*)|)|\\x1b((\[\??\d+[hl])|([=<>a-kzNM78])|([\(\)][a-b0-2])|(\[\d{0,2}[ma-dgkjqi])|(\[\d+;\d+[hfy]?)|(\[;?[hf])|(#[3-68])|([01356]n)|(O[mlnp-z]?)|(/Z)|(\d+)|(\[\?\d;\d0c)|(\d;\dR)|([A-Z]*)|))";
 
 ///////////////////// Expression Hashes //////////////////////////////
 static mut REGEX_ANSI_ESCAPE_SEQUENCES_HASH: OnceLock<usize> = OnceLock::new();
@@ -61,8 +61,12 @@ static mut REGEX_ANSI_ESCAPE_SEQUENCES_HASH: OnceLock<usize> = OnceLock::new();
 ///     to execute arbitrary commands. The attack vector is having an application log data containing
 ///     a specially crafted ANSI escape sequence payload such that an administrator with the correct
 ///     shell terminal ends up executing the payload when inspecting the log data on the terminal.
+///
 ///     Limitations:
 ///         - Highly featured shell is required with full ANSI implementation.
+///
+/// See this DefCon recording for more info!
+/// [DEF CON 31 - Weaponizing Plain Text ANSI Escape Sequences as a Forensic Nightmare - STÖK](https://www.youtube.com/watch?v=3T2Al3jdY38)
 ///
 /// ## Example
 /// ```

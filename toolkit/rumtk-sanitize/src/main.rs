@@ -33,8 +33,12 @@
 ///
 
 use rumtk_core::base::{RUMResult, RUMVec};
+use rumtk_core::buffers::buffer_to_str;
+use rumtk_core::regex::filter_ansi_escape_sequences;
 use rumtk_core::rumtk_cli_process;
-use rumtk_core::strings::{RUMArrayConversions, RUMString};
+use rumtk_core::strings::RUMArrayConversions;
+
+use rumtk_hl7_v2::hl7_v2_sanitize::sanitize_v2;
 use rumtk_web::utils::sanitize_html;
 
 fn main() {
@@ -42,20 +46,24 @@ fn main() {
         ///
         /// Specifies command line script to execute on message.
         ///
-        #[arg(short, long, value_parser = clap::builder::PossibleValuesParser::new(["html", "html_relaxed", "ascii_escape_sequences", "hl7", ""]))]
+        /// The `ansi` option filters out ANSI escape sequences from the message. It can be weaponized per this DefCon recording!
+        /// [DEF CON 31 - Weaponizing Plain Text ANSI Escape Sequences as a Forensic Nightmare - STÖK](https://www.youtube.com/watch?v=3T2Al3jdY38)
+        ///
+        #[arg(short, long, value_parser = clap::builder::PossibleValuesParser::new(["html", "html_relaxed", "ansi", "hl7", ""]))]
         mode: Option<String>,
-        Message(|data: RUMVec<u8>, args: &RUMTKInterfaceArgs| -> RUMResult<RUMString> {
+        Message(|data: RUMVec<u8>, args: &RUMTKInterfaceArgs| -> RUMResult<RUMVec<u8>> {
             match &args.mode {
                 Some(mode) => {
-                    match mode.to_lowercase().as_str() {
-                        "html" => Ok(sanitize_html(&data.as_slice().to_string()?, false)),
-                        "html_relaxed" => Ok(sanitize_html(&data.as_slice().to_string()?, true)),
-                        "ascii_escape_sequences" => Ok(sanitize_html(&data.as_slice().to_string()?, true)),
-                        "hl7" => Ok(sanitize_html(&data.as_slice().to_string()?, true)),
+                    let r = match mode.to_lowercase().as_str() {
+                        "html" => sanitize_html(buffer_to_str(data.as_slice())?, false).into(),
+                        "html_relaxed" => sanitize_html(&data.as_slice().to_string()?, true).into(),
+                        "ansi" => filter_ansi_escape_sequences(buffer_to_str(data.as_slice())?)?.into(), //ANSI Escape Sequences can be weaponized!
+                        "hl7" => sanitize_v2(data.clone().as_mut_slice()).into(),
                         _ => return Err("Invalid mode".into()),
-                    }
+                    };
+                    Ok(r)
                 },
-                None => Ok(sanitize_html(&data.as_slice().to_string()?, false)),
+                None => Ok(sanitize_html(&data.as_slice().to_string()?, false).into()),
             }
         })
     );
