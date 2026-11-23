@@ -349,7 +349,7 @@ pub mod macros {
                 $field_name:ident : $field_typ:ty
             ),* $(,)?
         ) => {
-            #[derive($crate::types::RUMCLIParser, Debug)]
+            #[derive($crate::types::RUMCLIParser, Default, Debug)]
             #[command(author, version, about, long_about = None)]
             pub struct RUMTKInterfaceArgs {
                 $(
@@ -623,7 +623,7 @@ pub mod macros {
 
             $crate::rumtk_cli_define_args!($($cli_args)*);
 
-            let args = RUMTKInterfaceArgs::parse();
+            let args = RUMTKInterfaceArgs::try_parse().unwrap_or_default();
 
             match run_direct(&args, $logic) {
                 Ok(_) => {},
