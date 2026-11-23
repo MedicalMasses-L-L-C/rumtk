@@ -22,7 +22,7 @@ use crate::types::HTMLResult;
 use crate::{RUMWebRedirect, RUMWebTemplate};
 use pulldown_cmark::Options;
 use rumtk_core::base::RUMResult;
-use rumtk_core::search::rumtk_search::string_replace_all_matches;
+use rumtk_core::regex::string_replace_all_matches;
 use rumtk_core::strings::{
     rumtk_format, AsStr, GraphemePatternPair, RUMString,
 };

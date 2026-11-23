@@ -136,7 +136,7 @@ use std::str::FromStr;
     /// the given target type `T`.
     ///
     /// ```
-    /// use rumtk_core::search::rumtk_search::string_find_value;
+    /// use rumtk_core::regex::string_find_value;
     ///
     /// let haystack = "Range (min \\xe2\\x80\\xa6 max):     0.6 ms \\xe2\\x80\\xa6   2.9 ms    1273 runs";
     /// let patterns = ["\\d+ runs", "\\d+"];
