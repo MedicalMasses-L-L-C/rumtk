@@ -40,13 +40,16 @@ fn main() {
         ///
         /// Specifies command line script to execute on message.
         ///
-        #[arg(short, long)]
+        #[arg(short, long, value_parser = clap::builder::PossibleValuesParser::new(["html", "html_relaxed", "ascii_escape_sequences", "hl7", ""]))]
         mode: Option<String>,
         Message(|data: RUMVec<u8>, args: &RUMTKInterfaceArgs| -> RUMResult<RUMString> {
             match &args.mode {
                 Some(mode) => {
                     match mode.to_lowercase().as_str() {
                         "html" => Ok(sanitize_html(&data.as_slice().to_string()?, false)),
+                        "html_relaxed" => Ok(sanitize_html(&data.as_slice().to_string()?, true)),
+                        "ascii_escape_sequences" => Ok(sanitize_html(&data.as_slice().to_string()?, true)),
+                        "hl7" => Ok(sanitize_html(&data.as_slice().to_string()?, true)),
                         _ => return Err("Invalid mode".into()),
                     }
                 },
