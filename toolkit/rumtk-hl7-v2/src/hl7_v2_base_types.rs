@@ -26,7 +26,7 @@ pub mod v2_base_types {
     use rumtk_core::buffers::*;
     use rumtk_core::buffers::{buffer_find, buffer_to_str, is_unique_bytes};
     use rumtk_core::maths::generate_tenth_factor;
-    use rumtk_core::search::rumtk_search::{
+    use rumtk_core::regex::{
         string_search, string_search_named_captures, SearchGroups,
     };
     use rumtk_core::serde::json::{RUMDeJson, RUMSerJson};
@@ -846,7 +846,7 @@ pub mod v2_base_types {
 
 pub mod v2_primitives {
     pub use crate::hl7_v2_base_types::v2_base_types::*;
-    use rumtk_core::search::rumtk_search::string_search;
+    use rumtk_core::regex::string_search;
     use rumtk_core::strings::{
         rumtk_format, AsStr, RUMString, StringUtils, DOT_STR,
     };

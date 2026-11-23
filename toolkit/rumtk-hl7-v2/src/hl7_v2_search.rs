@@ -18,7 +18,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-pub use rumtk_core::search::rumtk_search::*;
+pub use rumtk_core::regex::*;
 
 /**************************** Globals **************************************/
 
