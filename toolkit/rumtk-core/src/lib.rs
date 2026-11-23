@@ -1072,4 +1072,12 @@ mod tests {
         assert_eq!(filtered_data, expected);
     }
 
+    #[test]
+    fn test_filter_ansi_sequence_mouse_tracking() {
+        let data = "printf `\x1b[?1001h\x1b[?1002h\x1b[?1003h\x1b[?1004h\x1b[?1005hopen -a calculator;notify-send Hello World\x1b[?1006h\x1b[?1015h\x1b[?10016h`";
+        let expected = "printf `open -a calculator;notify-send Hello World`";
+        let filtered_data = filter_ansi_escape_sequences(data).unwrap();
+        assert_eq!(filtered_data, expected);
+    }
+
 }
