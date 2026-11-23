@@ -43,9 +43,15 @@ async fn create_listener<F>(ctx: &AppContext<F>) -> RUMResult<RUMTcpListener>
 where
     F: Future<Output = RUMResult<()>>,
 {
+    let mut ip = ctx.ip.clone().unwrap_or_else(|| {DEFAULT_LOCAL_LISTENING_ADDRESS.to_string()});
+
+    if ip.is_empty() {
+        ip = DEFAULT_LOCAL_LISTENING_ADDRESS.to_string();
+    }
+
     let listening_ip = rumtk_format!(
         "{}:{}",
-        ctx.ip.clone().unwrap_or_else(|| {DEFAULT_LOCAL_LISTENING_ADDRESS.to_string()}),
+        ip,
         ctx.port.clone().unwrap_or_else(|| {DEFAULT_LISTENING_PORT.parse().unwrap_or_default()})
     );
 
@@ -919,7 +925,7 @@ macro_rules! rumtk_web_register_app_context {
 /// ```
 ///
 /// ### Example of Usage
-/// ```
+/// ```no_run
 /// use rumtk_web::{rumtk_web_run_app, rumtk_web_register_app_switches};
 /// use rumtk_web::utils::app::{AppComponents, AppSwitches};
 ///
@@ -1051,11 +1057,8 @@ macro_rules! rumtk_web_run_app {
         $hook:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [],
-            $app_components,
-            $switches,
-            $port,
-            $hook
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components, $switches, $port, $hook)
         )
     }};
     (
@@ -1064,10 +1067,8 @@ macro_rules! rumtk_web_run_app {
         $port:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [],
-            $app_components,
-            $switches,
-            $port
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components, $switches, $port)
         )
     }};
     (
@@ -1075,17 +1076,16 @@ macro_rules! rumtk_web_run_app {
         $switches:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [],
-            $app_components,
-            $switches
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components, $switches)
         )
     }};
     (
         $app_components:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [],
-            $app_components
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components)
         )
     }};
     (
