@@ -18,6 +18,7 @@ strip = false
 
 [dependencies]
 rumtk-core = { version = "0.19.0", path = "../rumtk-core" }
+clap = { version = "4.6.7", features = ["derive"] }
 askama = "0.16.1"
 axum = { version = "0.8.9", features = ["multipart"] }
 tower-http = { version = "0.7.1", features = ["fs", "compression-full", "cors"] }

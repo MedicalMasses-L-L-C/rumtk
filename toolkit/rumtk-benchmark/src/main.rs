@@ -28,7 +28,7 @@ mod utils;
 pub mod testdata;
 
 use rumtk_web::{
-    rumtk_web_register_app_components, rumtk_web_register_app_switches, rumtk_web_run_app,
+    rumtk_web_register_app_components, rumtk_web_run_app,
     AppComponents,
 };
 
