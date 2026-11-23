@@ -4,7 +4,7 @@
 #![feature(linked_list_cursors)]
 #![feature(portable_simd)]
 #![feature(str_as_str)]
-
+#![feature(box_vec_non_null)]
 extern crate alloc;
 extern crate core;
 

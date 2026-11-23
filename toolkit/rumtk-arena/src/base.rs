@@ -18,6 +18,8 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::buffers::RUMBuffer;
+use crate::cast_to_nonnull;
 pub use format as rumtk_format;
 
 pub type RUMString = String;
@@ -29,3 +31,14 @@ pub type RUMError = RUMString;
 pub type RUMResult<T> = Result<T, RUMError>;
 
 pub type RUMVec<T> = Vec<T>;
+
+
+/////////////////////// Conversions ////////////////////////////////
+impl From<RUMBuffer> for RUMVec<u8> {
+    #[inline]
+    fn from(data: RUMBuffer) -> Self {
+        let (s, l, c) = data.into_raw_parts();
+        let ptr = cast_to_nonnull(s);
+        unsafe { Self::from_parts(ptr, l, c) }
+    }
+}

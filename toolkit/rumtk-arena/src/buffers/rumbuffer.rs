@@ -116,6 +116,12 @@ impl RUMBuffer {
     }
 
     #[inline]
+    pub fn into_raw_parts(mut self) -> (*mut u8, usize, usize) {
+        self.dealloc = false;
+        (self.as_mut_ptr(), self.len(), self.len())
+    }
+
+    #[inline]
     pub fn split_to(&mut self, offset: usize) -> Option<Self> {
         if offset <= self.size as usize {
             let ptr = self.as_ptr();
