@@ -1,50 +1,35 @@
 /*
- * rumtk attempts to implement HL7 and medical protocols for interoperability in medicine.
- * This toolkit aims to be reliable, simple, performant, and standards compliant.
- * Copyright (C) 2024  Luis M. Santos, M.D. <lsantos@medicalmasses.com>
- * Copyright (C) 2025  MedicalMasses L.L.C. <contact@medicalmasses.com>
+ *     rumtk attempts to implement HL7 and medical protocols for interoperability in medicine.
+ *     This toolkit aims to be reliable, simple, performant, and standards compliant.
+ *     Copyright (C) 2024  Luis M. Santos, M.D. <lsantos@medicalmasses.com>
+ *     Copyright (C) 2025  MedicalMasses L.L.C. <contact@medicalmasses.com>
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ *     This program is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ *     This program is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-pub mod rumtk_search {
-    use crate::base::RUMResult;
-    use crate::cache::{new_cache, LazyRUMCache};
-    use crate::rumtk_cache_fetch;
-    use crate::strings::{rumtk_format, RUMString};
-    use crate::types::RUMHashMap;
-    use regex::Regex;
-    use std::fmt::Debug;
-    use std::str::FromStr;
-    /**************************** Globals **************************************/
-    static mut re_cache: RegexCache = new_cache();
+use crate::base::RUMResult;
+use crate::regex::*;
+use crate::rumtk_cache_fetch;
+use crate::strings::RUMString;
+use std::str::FromStr;
+/**************************** Globals **************************************/
     /**************************** Constants**************************************/
-    const DEFAULT_REGEX_CACHE_PAGE_SIZE: usize = 10;
     /**************************** Types *****************************************/
-    pub type RegexCache = LazyRUMCache<RUMString, Regex>;
-    pub type SearchGroups = RUMHashMap<RUMString, RUMString>;
-    pub type CapturedList = Vec<RUMString>;
 
     /**************************** Traits ****************************************/
 
     /**************************** Helpers ***************************************/
-    fn compile_regex(expr: &str) -> RUMResult<Regex> {
-        match Regex::new(expr) {
-            Ok(regex) => Ok(regex),
-            Err(e) => Err(rumtk_format!("Invalid regex => {}", e))
-        }
-    }
 
     ///
     /// Finds all of the named regex captures and generates a hash table with the results assorted
@@ -54,8 +39,8 @@ pub mod rumtk_search {
     /// This function returns an instance of SearchGroup which is the hash map.
     ///
     pub fn string_search_named_captures(input: &str, expr: &str, default: &str) -> RUMResult<SearchGroups> {
-        let key = RUMString::from(expr);
-        let re: Regex = rumtk_cache_fetch!(&raw mut re_cache, &key, || {compile_regex(expr)})?;
+        let key = hash_regex_expression(expr);
+        let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
         let names: Vec<&str> = re
             .capture_names()
             .skip(1)
@@ -98,8 +83,8 @@ pub mod rumtk_search {
     /// This function returns an instance of CapturedList which is the list of strings.
     ///
     pub fn string_search_all_captures(input: &str, expr: &str, default: &str) -> RUMResult<CapturedList> {
-        let key = RUMString::from(expr);
-        let re: Regex = rumtk_cache_fetch!(&raw mut re_cache, &key, || {compile_regex(expr)})?;
+        let key = hash_regex_expression(expr);
+        let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
         let mut capture_list = CapturedList::with_capacity(DEFAULT_REGEX_CACHE_PAGE_SIZE);
 
         for caps in re.captures_iter(input) {
@@ -116,7 +101,7 @@ pub mod rumtk_search {
     /// Given a string input and a compiled RegEx, look for all matches and put them in a string
     /// list for easy iteration/access.
     ///
-    pub fn string_list(input: &str, re: &Regex) -> CapturedList {
+    pub fn string_list(input: &str, re: &RUMRegex) -> CapturedList {
         let mut list: Vec<RUMString> = Vec::with_capacity(DEFAULT_REGEX_CACHE_PAGE_SIZE);
         for itm in re.find_iter(input) {
             list.push(RUMString::from(itm.as_str()));
@@ -141,8 +126,8 @@ pub mod rumtk_search {
     /// Search for pattern and return all matches.
     ///
     pub fn string_search_list(input: &str, expr: &str) -> RUMResult<CapturedList> {
-        let key = RUMString::from(expr);
-        let re: Regex = rumtk_cache_fetch!(&raw mut re_cache, &key, || {compile_regex(expr)})?;
+        let key = hash_regex_expression(expr);
+        let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
         Ok(string_list(input, &re))
     }
 
@@ -189,4 +174,3 @@ pub mod rumtk_search {
 
         Ok(result)
     }
-}
