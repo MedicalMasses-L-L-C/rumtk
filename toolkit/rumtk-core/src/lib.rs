@@ -44,11 +44,11 @@ pub mod maths;
 pub mod net;
 pub mod pipelines;
 pub mod scripting;
-pub mod search;
 pub mod strings;
 pub mod threading;
 pub mod types;
-mod instrumentation;
+pub mod instrumentation;
+pub mod regex;
 
 pub use rumtk_arena::buffers;
 pub use rumtk_arena::cpu;
@@ -64,13 +64,24 @@ mod tests {
     use crate::buffers::{buffer_count, buffer_find, buffer_replace, buffer_replace_in_place, buffer_slice_trim, buffer_to_string, buffer_trim, new_random_buffer, RUMBufferIteratorExt};
     use crate::cache::RUMCache;
     use crate::cpu::cpu_replace_byte;
-    use crate::search::rumtk_search::*;
+    use crate::regex::*;
     use crate::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
     use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions};
     use std::process::Stdio;
     use std::sync::Arc;
+    use std::usize;
     use tokio::io::AsyncBufReadExt;
     use tokio::sync::RwLock;
+
+
+    use crate::cli::cli_utils::print_license_notice;
+    use crate::cpu::{cpu_collect, cpu_find, cpu_tokenize, CPU_SEARCH_WINDOW_16_SIZE};
+    use crate::hash::hash_data;
+    use crate::net::tcp::LOCALHOST;
+    use crate::pipelines::pipeline_functions::{pipeline_create_command, pipeline_patch_args, pipeline_pipe_processes, pipeline_spawn_process};
+    use crate::pipelines::pipeline_types::RUMCommand;
+    use crate::threading::threading_functions::block_on_task;
+    use crate::threading::threading_manager::*;
 
     #[test]
     fn test_is_escaped_str() {
@@ -447,14 +458,6 @@ mod tests {
     }
 
     ///////////////////////////////////Queue Tests/////////////////////////////////////////////////
-    use crate::cli::cli_utils::print_license_notice;
-    use crate::cpu::{cpu_collect, cpu_find, cpu_tokenize, CPU_SEARCH_WINDOW_16_SIZE};
-    use crate::net::tcp::LOCALHOST;
-    use crate::pipelines::pipeline_functions::{pipeline_create_command, pipeline_patch_args, pipeline_pipe_processes, pipeline_spawn_process};
-    use crate::pipelines::pipeline_types::RUMCommand;
-    use crate::threading::threading_functions::block_on_task;
-    use crate::threading::threading_manager::*;
-
     #[test]
     fn test_queue_data() {
         let expected = vec![
@@ -1043,6 +1046,30 @@ mod tests {
         cpu_replace_byte(data.as_mut_slice(), b'n', b' ');
 
         assert_eq!(data, expected, "Failed to replace in SIMD!");
+    }
+
+    //////////////////////////////////////////////////////////////////////////////////////////////
+
+    ////////////////////////////Regex Tests/////////////////////////////////
+    #[test]
+    fn test_regex_expression_hash() {
+        let expr = REGEX_ANSI_ESCAPE_SEQUENCES;
+        let hash = hash_regex_expression(expr);
+        let hash2 = hash_regex_expression(expr);
+        let empty_hash = hash_data("") as usize;
+        assert!(
+            hash > 0 && hash != empty_hash && hash == hash2,
+            "{}",
+            rumtk_format!("Regex expression hash failed: expr={}, hash={}, hash2={}", expr, hash, hash2)
+        );
+    }
+
+    #[test]
+    fn test_filter_ansi_sequence() {
+        let data = "\x1b[31mHello, World!\x1b[0m";
+        let expected = "Hello, World!";
+        let filtered_data = filter_ansi_escape_sequences(data).unwrap();
+        assert_eq!(filtered_data, expected);
     }
 
 }
