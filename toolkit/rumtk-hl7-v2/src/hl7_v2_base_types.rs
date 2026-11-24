@@ -543,7 +543,7 @@ pub mod v2_base_types {
         /// Return an instance of V2DateTime. This instance may be empty if the input is malformed.
         ///
         pub fn from_str(item: &str) -> RUMResult<V2DateTime> {
-            let offset = string_search(item, REGEX_DT_TIMEZONE, "")?;
+            let offset = string_search(item, REGEX_DT_TIMEZONE)?;
             let time_part = item.replace(&offset.as_str(), "");
             let dt_vec: Vec<&str> = time_part.split('.').collect();
             let (year, month, day, hour, minute, second) =
@@ -869,11 +869,11 @@ pub mod v2_primitives {
 
     /****************************** API *****************************************/
     fn validate_type(input: &str, regex: &str) -> V2Result<RUMString> {
-        let r = string_search(input, regex, "")?;
-        if r.len() > 0 {
-            Ok(r)
-        } else {
-            Err(rumtk_format!("Empty results detected! Input string validation failure! Input: {}\nRegex used: {}", input, regex))
+        let r = string_search(input, regex)?;
+
+        match r.is_empty() {
+            true => Err(rumtk_format!("Empty results detected! Input string validation failure! Input: {}\nRegex used: {}", input, regex)),
+            false => Ok(r.to_string())
         }
     }
 
