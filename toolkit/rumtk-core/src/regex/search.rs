@@ -17,11 +17,11 @@
  *     You should have received a copy of the GNU General Public License
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
 use crate::base::RUMResult;
 use crate::regex::*;
 use crate::rumtk_cache_fetch;
 use crate::strings::RUMString;
+use rumtk_arena::base::{rumtk_format, RUMVec};
 use std::str::FromStr;
 /**************************** Globals **************************************/
     /**************************** Constants**************************************/
@@ -82,32 +82,37 @@ use std::str::FromStr;
     ///
     /// This function returns an instance of CapturedList which is the list of strings.
     ///
-    pub fn string_search_all_captures(input: &str, expr: &str, default: &str) -> RUMResult<CapturedList> {
+    pub fn string_search_all_captures<'a>(input: &'a str, expr: &str) -> RUMResult<CapturedList<'a>> {
         let key = hash_regex_expression(expr);
         let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
         let mut capture_list = CapturedList::with_capacity(DEFAULT_REGEX_CACHE_PAGE_SIZE);
 
+
         for caps in re.captures_iter(input) {
             for c in caps.iter().skip(1) {
                 let c_str = c.unwrap().as_str();
-                capture_list.push(RUMString::from(c_str));
+                capture_list.push(c_str);
             }
         }
 
         Ok(capture_list)
     }
 
-    ///
-    /// Given a string input and a compiled RegEx, look for all matches and put them in a string
-    /// list for easy iteration/access.
-    ///
-    pub fn string_list(input: &str, re: &RUMRegex) -> CapturedList {
-        let mut list: Vec<RUMString> = Vec::with_capacity(DEFAULT_REGEX_CACHE_PAGE_SIZE);
-        for itm in re.find_iter(input) {
-            list.push(RUMString::from(itm.as_str()));
-        }
-        list
-    }
+///
+/// Given a string input and a RegEx string,
+/// ```text
+///     - Compile the regex if not done so already.
+///     - Do a string search for all regex matches.
+///     - Collapse/join the matches into a single output string using join_pattern as the join fragment.
+/// ```
+/// Use \" \" in join_pattern if you wish to have spaces in between matches.
+///
+pub fn string_search_all<'a>(input: &'a str, expr: &str) -> RUMResult<RUMVec<&'a str>> {
+    let key = hash_regex_expression(expr);
+    let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
+
+    Ok(re.find_iter(input).map(|s| s.as_str()).collect())
+}
 
     ///
     /// Given a string input and a RegEx string,
@@ -118,17 +123,14 @@ use std::str::FromStr;
     /// ```
     /// Use \" \" in join_pattern if you wish to have spaces in between matches.
     ///
-    pub fn string_search(input: &str, expr: &str, join_pattern: &str) -> RUMResult<RUMString> {
-        Ok(string_search_list(input, expr)?.join(join_pattern))
-    }
-
-    ///
-    /// Search for pattern and return all matches.
-    ///
-    pub fn string_search_list(input: &str, expr: &str) -> RUMResult<CapturedList> {
+    pub fn string_search<'a>(input: &'a str, expr: &str) -> RUMResult<&'a str> {
         let key = hash_regex_expression(expr);
         let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
-        Ok(string_list(input, &re))
+
+        match re.find_iter(input).next() {
+            Some(s) => Ok(s.as_str()),
+            None => Err(rumtk_format!("No matches found for expression: {}", expr)),
+        }
     }
 
     ///
@@ -147,30 +149,19 @@ use std::str::FromStr;
     /// ```
     /// Use \" \" in join_pattern if you wish to have spaces in between matches.
     ///
-    pub fn string_find_value<T: Default + FromStr>(input: &str, patterns: &[&str]) -> RUMResult<T> {
+    pub fn string_find_value<T>(input: &str, patterns: &[&str]) -> RUMResult<T>
+    where
+        T: Default + FromStr
+    {
         let mut haystack = input;
-        let mut needle = RUMString::default();
+        let mut needle = "";
         let mut result = T::default();
 
         for expr in patterns {
-            needle = string_search(haystack, expr, " ")?;
+            needle = string_search(haystack, expr)?;
             haystack = &needle;
         }
 
         result = needle.trim().parse::<T>().unwrap_or_default();
-        Ok(result)
-    }
-
-    ///
-    /// Search for pattern and replace all matches.
-    ///
-    pub fn string_replace_all_matches(input: &str, expr: &str, replacement: &str) -> RUMResult<String> {
-        let matches = string_search_list(input, expr)?;
-        let mut result = String::from(input);
-
-        for pattern in matches.iter() {
-            result = result.as_str().replace(pattern.as_str(), replacement.as_str());
-        }
-
         Ok(result)
     }

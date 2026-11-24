@@ -34,7 +34,7 @@ pub const DEFAULT_REGEX_CACHE_PAGE_SIZE: usize = 10;
 pub type RUMRegex = Regex;
 pub type RUMRegexCache = LazyRUMCache<usize, RUMRegex>;
 pub type SearchGroups = RUMHashMap<RUMString, RUMString>;
-pub type CapturedList = RUMVec<RUMString>;
+pub type CapturedList<'a> = RUMVec<&'a str>;
 
 /**************************** Traits ****************************************/
 
