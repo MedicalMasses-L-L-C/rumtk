@@ -37,6 +37,7 @@ pub mod hl7_v2_search;
 pub mod hl7_v2_types;
 pub mod hl7_v2_python_types;
 pub mod hl7_v2_tables;
+pub mod hl7_v2_sanitize;
 /*****************************************Tests****************************************/
 #[cfg(test)]
 mod tests {
@@ -66,7 +67,7 @@ mod tests {
     use rumtk_core::buffers::*;
     use rumtk_core::buffers::{buffer_find, buffer_find_instances, buffer_replace, buffer_replace_in_place, buffer_to_str, RUMBufferIteratorExt};
     use rumtk_core::cpu::{cpu_collect, CPUTokenIndexCollection, CPU_SEARCH_WINDOW_256_SIZE};
-    use rumtk_core::search::rumtk_search::{string_search_named_captures, SearchGroups};
+    use rumtk_core::regex::{string_search_named_captures, SearchGroups};
     use rumtk_core::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
     use rumtk_core::strings::{basic_escape, rumtk_format, AsStr, RUMArrayConversions, RUMString, StringUtils};
     use rumtk_core::{rumtk_benchmark_snippet, rumtk_create_task, rumtk_deserialize, rumtk_exec_task, rumtk_resolve_task, rumtk_serialize, rumtk_sleep};
@@ -74,6 +75,7 @@ mod tests {
     use std::time::Instant;
     /**********************************Constants**************************************/
     use crate::hl7_v2_datasets::{hl7_v2_messages::*, hl7_v2_test_fragments::*};
+    use crate::hl7_v2_sanitize::sanitize_hl7_v2;
     /*********************************Test Cases**************************************/
     #[test]
     fn test_hl7_v2_field_parsing() {
@@ -119,7 +121,7 @@ mod tests {
     fn test_sanitize_hl7_v2_message() {
         let message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.clone().as_bytes());
         let mut raw = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.clone().as_bytes());
-        let sanitized_message = V2Message::sanitize(&mut raw);
+        let sanitized_message = sanitize_hl7_v2(&mut raw);
         println!("{:?}", buffer_to_str(message.as_slice()).unwrap());
         println!("{:?}", buffer_to_str(sanitized_message.as_slice()).unwrap());
         
@@ -138,7 +140,7 @@ mod tests {
     fn test_tokenize_hl7_v2_message() {
         let encode_chars = V2ParserCharacters::new();
         let message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = V2Message::sanitize(message);
+        let sanitized_message = sanitize_hl7_v2(message);
         println!("Input => {:?}", &sanitized_message);
         println!("Parse chars => {:#?}", &encode_chars);
 
@@ -155,7 +157,7 @@ mod tests {
     fn test_load_hl7_v2_encoding_characters() {
         let encode_chars = V2ParserCharacters::new();
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = V2Message::sanitize(&mut message);
+        let sanitized_message = sanitize_hl7_v2(&mut message);
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         println!("{:#?}", encode_chars);
         assert!(
@@ -191,7 +193,7 @@ mod tests {
     #[test]
     fn test_extract_hl7_v2_message_segments() {
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = V2Message::sanitize(&mut message);
+        let sanitized_message = sanitize_hl7_v2(&mut message);
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         let parsed_segments = V2Message::extract_segments(sanitized_message.freeze(), &encode_chars).unwrap();
 
@@ -225,7 +227,7 @@ mod tests {
     #[test]
     fn test_extract_hl7_v2_message_scrambled_segments() {
         let mut message = RUMBuffer::from(HL7_V2_SCRAMBLED.as_bytes());
-        let sanitized_message = V2Message::sanitize(&mut message);
+        let sanitized_message = sanitize_hl7_v2(&mut message);
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         println!("{}", buffer_to_str(&sanitized_message.as_slice()).unwrap());
         let parsed_segments = V2Message::extract_segments(sanitized_message.freeze(), &encode_chars).unwrap();
@@ -270,7 +272,7 @@ mod tests {
     #[test]
     fn test_load_hl7_v2_two_segments_parsed_correctly() {
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_TWO_SEGMENTS.as_bytes());
-        let sanitized_message = V2Message::sanitize(&mut message);
+        let sanitized_message = sanitize_hl7_v2(&mut message);
         let message = V2Message::try_from(sanitized_message.clone()).unwrap();
         let generated = rumtk_v2_generate_message!(message);
 
@@ -1030,7 +1032,7 @@ mod tests {
     #[test]
     fn test_validated_cast_component_to_type() {
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = V2Message::sanitize(&mut message);
+        let sanitized_message = sanitize_hl7_v2(&mut message);
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         let v2_component = V2ComponentTypeDescriptor::new(
             "date",
@@ -1472,15 +1474,14 @@ mod tests {
 
     #[test]
     fn test_deserialize_stdin_v2_message_basic() {
-        println!("{:?}", V2_JSON_MESSAGE_BASIC);
-        let expected_message = rumtk_v2_parse_message!(V2_JSON_MESSAGE_BASIC).unwrap();
-        println!("{:?}", expected_message.to_string());
-        println!("{:?}", rumtk_serialize!(&expected_message).unwrap());
+        let message: V2Message = rumtk_deserialize!(ESCAPED_V2_JSON_MESSAGE_BASIC).unwrap();
+        let serialized = rumtk_serialize!(&message).unwrap();
 
-        let deserialized = rumtk_deserialize!(&ESCAPED_V2_JSON_MESSAGE_BASIC).unwrap();
+        println!("{:?}", ESCAPED_V2_JSON_MESSAGE_BASIC);
+        println!("{:?}", serialized);
 
         assert_eq!(
-            expected_message, deserialized,
+            serialized, ESCAPED_V2_JSON_MESSAGE_BASIC,
             "Deserialized Escaped JSON does not match the expected value!"
         );
     }
