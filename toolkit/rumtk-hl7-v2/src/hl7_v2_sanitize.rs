@@ -30,7 +30,7 @@ use rumtk_core::buffers::{buffer_replace_in_place, buffer_trim, RUMBuffer};
 /// ```
 /// use rumtk_core::buffers::buffer_to_string;
 /// use rumtk_core::buffers::*;
-/// use rumtk_hl7_v2::hl7_v2_sanitize::sanitize_v2;
+/// use rumtk_hl7_v2::hl7_v2_sanitize::sanitize_hl7_v2;
 ///
 /// const RAW_MSG: &str = r"MSH|^~\\&#|NIST EHR^2.16.840.1.113883.3.72.5.22^ISO|NIST EHR Facility^2.16.840.1.113883.3.72.5.23^ISO|NIST Test Lab APP^2.16.840.1.113883.3.72.5.20^ISO|NIST Lab Facility^2.16.840.1.113883.3.72.5.21^ISO|20130211184101-0500||OML^O21^OML_O21|NIST-LOI_9.0_1.1-GU_PRU|T|2.5.1|||AL|AL|||||LOI_Common_Component^LOI BaseProfile^2.16.840.1.113883.9.66^ISO~LOI_GU_Component^LOI GU Profile^2.16.840.1.113883.9.78^ISO~LAB_PRU_Component^LOI PRU Profile^2.16.840.1.113883.9.82^ISO
 /// PID|1||PATID14567^^^NIST MPI&2.16.840.1.113883.3.72.5.30.2&ISO^MR||Hernandez^Maria^^^^^L||19880906|F||2054-5^Black or   African American^HL70005|3248 E  FlorenceAve^^Huntington Park^CA^90255^^H||^^PH^^^323^5825421|||||||||H^Hispanic or Latino^HL70189
@@ -47,14 +47,14 @@ use rumtk_core::buffers::{buffer_replace_in_place, buffer_trim, RUMBuffer};
 /// DG1|1||I10^Essential (primary) hypertension^I10C^^^^^^Hypertension, NOS|||F|||||||||2";
 ///
 /// let mut data = RUMBuffer::from(RAW_MSG.as_bytes());
-/// let sanitized = sanitize_v2(&mut data);
+/// let sanitized = sanitize_hl7_v2(&mut data);
 ///
 /// assert_eq!(buffer_to_string(&sanitized).unwrap(), RAW_MSG.replace("\n", "\r"), "V2Message's sanitize method removed unintended contents instead of duplicated newlines. Size {} vs. {}", RAW_MSG.len(), sanitized.len());
 /// ```
 ///
 #[inline(always)]
-pub fn sanitize_v2(raw_message: &[u8]) -> RUMBuffer {
+pub fn sanitize_hl7_v2(raw_message: &[u8]) -> RUMBuffer {
     let mut data_copy = RUMBuffer::from(raw_message);
-    buffer_replace_in_place(&mut data_copy, &['\n'  as u8], &['\r' as u8]);
-    buffer_trim(&mut data_copy)
+    buffer_replace_in_place(&mut data_copy, &['\n' as u8], &['\r' as u8]);
+    buffer_trim(&data_copy)
 }
