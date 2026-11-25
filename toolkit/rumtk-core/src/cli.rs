@@ -584,7 +584,7 @@ pub mod macros {
     /// }
     /// ```
     ///
-    /// ## Notes
+    /// ## Disclosures
     ///
     /// I let `Claude Opus 5` help complete this macro. I did not understand how to wire the
     /// token tree muncher into the argument pattern to pass to [rumtk_cli_define_args](crate::rumtk_cli_define_args)

@@ -18,20 +18,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::strings::rumtk_format;
-use crate::strings::RUMString;
 use std::collections::VecDeque;
 
-pub type RUMError = RUMString;
-
-///
-/// Type used for propagating error messages.
-///
-pub type RUMResult<T> = Result<T, RUMError>;
-
-pub type RUMVec<T> = Vec<T>;
+pub use rumtk_arena::base::*;
 pub type RUMVecDeque<T> = VecDeque<T>;
 
-pub fn is_unique<T: std::cmp::Eq + std::hash::Hash>(data: &Vec<T>) -> bool {
+pub fn is_unique<T>(data: &RUMVec<T>) -> bool
+where
+    T: std::cmp::Eq + std::hash::Hash,
+{
     let mut keys = ahash::AHashSet::with_capacity(data.len());
     for itm in data {
         if !keys.insert(itm) {

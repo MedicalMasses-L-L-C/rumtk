@@ -17,7 +17,6 @@
  *     You should have received a copy of the GNU General Public License
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
 use crate::buffers::RUMBuffer;
 use crate::cast_to_nonnull;
 pub use format as rumtk_format;
