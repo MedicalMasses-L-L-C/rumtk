@@ -56,5 +56,5 @@ use rumtk_core::buffers::{buffer_replace_in_place, buffer_trim, RUMBuffer};
 pub fn sanitize_hl7_v2(raw_message: &[u8]) -> RUMBuffer {
     let mut data_copy = RUMBuffer::from(raw_message);
     buffer_replace_in_place(&mut data_copy, &['\n' as u8], &['\r' as u8]);
-    buffer_trim(&data_copy)
+    RUMBuffer::from(buffer_trim(&data_copy))
 }
