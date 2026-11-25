@@ -710,7 +710,7 @@ pub mod v2_parser {
             parser_chars: &V2ParserCharacters,
         ) -> V2Result<[Option<V2SegmentGroup>; V2_TOTAL_VALID_SEGMENTS as usize]> {
             debug_assert!(msg.is_view(), "Somewhere you forgot to call freeze() on RUMBuffer to generate a copy in View mode!");
-            let mut segments = rumtk_mem_quick_array_init!(Option<V2SegmentGroup>, V2_TOTAL_VALID_SEGMENTS as usize, None);
+            let mut segments: [Option<V2SegmentGroup>; V2_TOTAL_VALID_SEGMENTS as usize] = rumtk_mem_quick_array_init!(Option<V2SegmentGroup>, V2_TOTAL_VALID_SEGMENTS as usize, None);
 
             let mut splitter = msg.split_fast(parser_chars.segment_terminator);
             for segment in &mut splitter {

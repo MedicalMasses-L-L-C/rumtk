@@ -1462,7 +1462,10 @@ mod tests {
 
     #[test]
     fn test_deserialize_large_v2_message() {
-        let message = rumtk_v2_parse_message!(V2_TEST_LARGE_MESSAGE).unwrap();
+        // I split the sanitization step from the parsing core logic.
+        // Preferred usage is `rumtk-sanitize --filter hl7 | rumtk-hl7-v2-parse`
+        let filtered = sanitize_hl7_v2(V2_TEST_LARGE_MESSAGE.as_bytes());
+        let message = rumtk_v2_parse_message!(filtered).unwrap();
         let message_str = rumtk_serialize!(&message).unwrap();
         let deserialized: V2Message = rumtk_deserialize!(&message_str).unwrap();
 
