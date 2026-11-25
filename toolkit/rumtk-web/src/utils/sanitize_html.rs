@@ -338,15 +338,18 @@ pub fn sanitizers_update_tag_attributes<T: 'static + ?Sized + Borrow<str>, I: In
 
 #[inline]
 pub fn sanitize_html_strict(html: &str) -> RUMString {
-    select_sanitizer(false).clean(html).into()
+    let r: RUMString = select_sanitizer(false).clean(html).into();
+    r.trim().to_string()
 }
 
 #[inline]
 pub fn sanitize_html_relaxed(html: &str) -> RUMString {
-    select_sanitizer(true).clean(html).into()
+    let r: RUMString = select_sanitizer(true).clean(html).into();
+    r.trim().to_string()
 }
 
 #[inline]
 pub fn sanitize_html(html: &str, relaxed: bool) -> RUMString {
-    select_sanitizer(relaxed).clean(html).into()
+    let r: RUMString = select_sanitizer(relaxed).clean(html).into();
+    r.trim().to_string()
 }

@@ -87,7 +87,7 @@ pub fn rumtk_web_trim_rendered_html(html: String) -> RUMResult<String> {
         .trim(&TEMPLATE_NEWLINE_COMPONENT_PATTERN)
         .trim(&TEMPLATE_NEWLINE_COMPONENT_PATTERN)
         .to_string();
-    string_replace_all_matches(filtered.as_str(), TEMPLATE_MIDDLE_REGEX, TEMPLATE_MIDDLE_REPLACEMENT)
+    Ok(string_replace_all_matches(filtered.as_str(), TEMPLATE_MIDDLE_REGEX, TEMPLATE_MIDDLE_REPLACEMENT)?.into())
 }
 
 #[inline]
