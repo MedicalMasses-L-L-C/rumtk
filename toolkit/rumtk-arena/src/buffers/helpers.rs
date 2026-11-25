@@ -305,9 +305,8 @@ pub fn buffer_replace(buffer: &[u8], pattern: &[u8], replacement: &[u8]) -> RUMB
 }
 
 #[inline]
-pub fn buffer_trim(buffer: &[u8]) -> RUMBuffer {
-    let trimmed = buffer_slice_trim(buffer);
-    RUMBuffer::from_parts(trimmed.as_ptr(), trimmed.len(), false)
+pub fn buffer_trim(buffer: &[u8]) -> &[u8] {
+    buffer_slice_trim(buffer)
 }
 
 #[inline(always)]
