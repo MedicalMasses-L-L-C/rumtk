@@ -21,7 +21,7 @@ use crate::base::RUMResult;
 use crate::regex::*;
 use crate::rumtk_cache_fetch;
 use crate::strings::RUMString;
-use rumtk_arena::base::{rumtk_format, RUMVec};
+use rumtk_arena::base::RUMVec;
 use std::str::FromStr;
 /**************************** Globals **************************************/
     /**************************** Constants**************************************/
@@ -123,15 +123,10 @@ pub fn string_search_all<'a>(input: &'a str, expr: &str) -> RUMResult<RUMVec<&'a
     /// ```
     /// Use \" \" in join_pattern if you wish to have spaces in between matches.
     ///
-    pub fn string_search<'a>(input: &'a str, expr: &str) -> RUMResult<&'a str> {
+    pub fn string_search(input: &str, expr: &str) -> RUMResult<RUMString> {
         let key = hash_regex_expression(expr);
         let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
-        let result = re.find_iter(input).next();
-        
-        match result {
-            Some(s) => Ok(s.as_str()),
-            None => Err(rumtk_format!("No matches found for expression: {}", expr)),
-        }
+        Ok(re.find_iter(input).map(|s| s.as_str()).collect::<Vec<&str>>().join(""))
     }
 
     ///
@@ -155,7 +150,7 @@ pub fn string_search_all<'a>(input: &'a str, expr: &str) -> RUMResult<RUMVec<&'a
         T: Default + FromStr
     {
         let mut haystack = input;
-        let mut needle = "";
+        let mut needle = RUMString::default();
         let mut result = T::default();
 
         for expr in patterns {

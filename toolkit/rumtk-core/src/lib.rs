@@ -267,7 +267,7 @@ mod tests {
     fn test_search_string_letters() {
         let input = "Hello World!";
         let expr = r"\w";
-        let result = string_search(input, expr, "").unwrap();
+        let result = string_search(input, expr).unwrap();
         let expected: RUMString = RUMString::from("HelloWorld");
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -281,7 +281,7 @@ mod tests {
     fn test_search_string_words() {
         let input = "Hello World!";
         let expr = r"\w+";
-        let result = string_search(input, expr, " ").unwrap();
+        let result = string_search(input, expr).unwrap();
         let expected: RUMString = RUMString::from("Hello World");
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -309,7 +309,7 @@ mod tests {
     fn test_search_string_all_groups() {
         let input = "Hello World!";
         let expr = r"(?<hello>\w{5}) (?<world>\w{5})";
-        let result = string_search_all_captures(input, expr, "").unwrap();
+        let result = string_search_all_captures(input, expr).unwrap();
         let expected: Vec<&str> = vec!["Hello", "World"];
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -892,7 +892,7 @@ mod tests {
         let expected = RUMBuffer::from(b"Hello|World");
         let new = buffer_trim(&data);
 
-        assert_eq!(new, expected, "Bad buffer trim! Got {:?}", new);
+        assert_eq!(new, expected.as_slice(), "Bad buffer trim! Got {:?}", new);
     }
 
     #[test]
@@ -1077,6 +1077,24 @@ mod tests {
         let data = "printf `\x1b[?1001h\x1b[?1002h\x1b[?1003h\x1b[?1004h\x1b[?1005hopen -a calculator;notify-send Hello World\x1b[?1006h\x1b[?1015h\x1b[?10016h`";
         let expected = "printf `open -a calculator;notify-send Hello World`";
         let filtered_data = filter_ansi_escape_sequences(data).unwrap();
+        assert_eq!(filtered_data, expected);
+    }
+
+    #[test]
+    fn test_search_number() {
+        let data = "2007";
+        let regex = r"\d{4}";
+        let expected = "2007";
+        let filtered_data = string_search(data, regex).unwrap();
+        assert_eq!(filtered_data, expected);
+    }
+
+    #[test]
+    fn test_search_float() {
+        let data = "-5f";
+        let regex = r"\+|\-|\d+\.\d+e\d+|\d+e\d+|\d+\.\d+|\d+";
+        let expected = "-5";
+        let filtered_data = string_search(data, regex).unwrap();
         assert_eq!(filtered_data, expected);
     }
 
