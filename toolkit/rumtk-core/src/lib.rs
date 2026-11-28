@@ -610,7 +610,13 @@ mod tests {
         });
 
         let expected_client_id = t2.recv().unwrap().expect("Failed to get client id");
-        let clients = server.get_client_ids();
+        let mut clients = server.get_client_ids();
+
+        while clients.is_empty() {
+            clients = server.get_client_ids();
+            rumtk_sleep!(0.3);
+        }
+
         let incoming_client_id = clients.get(0).expect("Expected client to have connected!");
         println!("Connected client id => {}", &incoming_client_id);
         assert_eq!(
