@@ -310,7 +310,7 @@ macro_rules! rumtk_web_post_process_html {
 ///
 /// let app_state = SharedAppState::default();
 /// let params = rumtk_web_params_map!([("", "")]);
-/// let mydiv = div("story", params.get_inner(), app_state).unwrap().to_string();
+/// let mydiv = div("", "story", "div-default", app_state).unwrap().to_string();
 ///
 /// let expected_page = RUMString::from("<div class='div-default'>story</div>");
 /// let page_response = rumtk_web_render_page_contents!(

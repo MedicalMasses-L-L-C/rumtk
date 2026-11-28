@@ -197,7 +197,7 @@ pub fn buffer_find_byte(buffer: &[u8], byte: u8) -> Option<usize> {
 
 #[inline(always)]
 pub fn buffer_find(buffer: &[u8], pattern: &[u8]) -> usize {
-    if buffer.is_empty() {
+    if buffer.is_empty() || buffer.len() < pattern.len() {
         return buffer.len();
     }
 

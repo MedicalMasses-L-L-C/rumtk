@@ -680,7 +680,8 @@ macro_rules! rumtk_web_register_app_components {
 ///
 /// let expected = AppSwitches {
 ///     skip_serve: true,
-///     skip_default_css: false
+///     skip_default_css: false,
+///     ..Default::default()
 /// };
 /// let switches = rumtk_web_register_app_switches!(true);
 ///
@@ -720,11 +721,13 @@ macro_rules! rumtk_web_register_app_switches {
 /// ## Usage Signature
 /// Below are the supported macro signatures:
 ///
+/// ```text
 ///     - ()
 ///     - ( app_components )
 ///     - ( app_components, app_switches )
 ///     - ( app_components, app_switches, port )
 ///     - ( app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+/// ```
 ///
 /// ## Note
 /// In some cases, this struct is used to override the typical behavior since the `ip`, `port`, and
@@ -820,7 +823,7 @@ macro_rules! rumtk_web_register_app_context {
 ///     use rumtk_web::{SharedAppState, RenderedPageComponentsResult};
 ///     use rumtk_web::{APIPath, URLPath, URLParams, HTMLResult, RUMString, RouterForm, FormData, RUMWebData, AppConf};
 ///     use rumtk_web::components::portrait_card::portrait_card;
-///     use rumtk_web::components::spacer::spacer;
+///     use rumtk_web::components::layouts::spacer::vspacer;
 ///     use rumtk_web::components::text_card::text_card;
 ///     use rumtk_web::components::title::title;
 ///     use rumtk_web::ComponentResult;
@@ -848,8 +851,7 @@ macro_rules! rumtk_web_register_app_context {
 ///         let portrait_card_params = rumtk_web_params_map!([("section", "company"), (PARAMS_TYPE, "personnel")]);
 ///         let portrait_card = portrait_card(&[], portrait_card_params.get_inner(), app_state.clone())?.to_string();
 ///
-///         let spacer_5_params = rumtk_web_params_map!([("size", "5")]);
-///         let spacer_5 = spacer(&[], spacer_5_params.get_inner(), app_state.clone())?.to_string();
+///         let spacer_5 = vspacer(5)?.to_string();
 ///     
 ///         Ok(vec![
 ///             text_card_story,
@@ -957,6 +959,7 @@ macro_rules! rumtk_web_register_app_context {
 ///
 /// Below are the supported macro signatures:
 ///
+/// ```text
 ///     - ()
 ///     - ( pretty: bool )
 ///     - ( pretty: bool, app_components )
@@ -967,6 +970,7 @@ macro_rules! rumtk_web_register_app_context {
 ///     - ( app_components, app_switches )
 ///     - ( app_components, app_switches, port )
 ///     - ( app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+/// ```
 ///
 #[macro_export]
 macro_rules! rumtk_web_run_app {
