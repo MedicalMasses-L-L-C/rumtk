@@ -69,6 +69,7 @@ mod tests {
     use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions};
     use std::process::Stdio;
     use std::sync::Arc;
+    use std::thread::spawn;
     use std::usize;
     use tokio::io::AsyncBufReadExt;
     use tokio::sync::RwLock;
@@ -280,7 +281,7 @@ mod tests {
     #[test]
     fn test_search_string_words() {
         let input = "Hello World!";
-        let expr = r"\w+";
+        let expr = r"\w+|\s+";
         let result = string_search(input, expr).unwrap();
         let expected: RUMString = RUMString::from("Hello World");
         println!(
@@ -512,6 +513,8 @@ mod tests {
 
     #[test]
     fn test_server_send() {
+        let (t1, t2) = std::sync::mpsc::channel();
+        let (t3, t4) = std::sync::mpsc::channel();
         let msg = RUMString::from("Hello World!");
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
@@ -520,16 +523,28 @@ mod tests {
         let address_info = server.get_address_info().unwrap();
         let (ip, port) = rumtk_get_ip_port!(address_info);
         rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create server because {}", e),
-        };
-        let client_id = client.get_address().unwrap();
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create server because {}", e),
+            };
+            t1.send(client.get_address());
+
+            let mut received_message = client.receive().unwrap();
+
+            while (received_message.is_empty()) {
+                received_message = client.receive().unwrap();
+            }
+
+            t3.send(received_message);
+        });
+
+        let client_id = t2.recv().unwrap().unwrap();
         match server.send(&client_id, &msg.to_raw()) {
             Ok(_) => (),
             Err(e) => panic!("Server failed to send message because {}", e),
         };
-        let received_message = client.receive().unwrap();
+        let received_message = t4.recv().unwrap();
         assert_eq!(
             &msg.len(),
             &received_message.len(),
@@ -548,6 +563,7 @@ mod tests {
 
     #[test]
     fn test_server_receive() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let msg = RUMString::from("Hello World!");
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
@@ -557,17 +573,19 @@ mod tests {
         let (ip, port) = rumtk_get_ip_port!(address_info);
         println!("Sleeping");
         rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create server because {}", e),
-        };
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        match client.send(msg.to_raw()) {
-            Ok(_) => (),
-            Err(e) => panic!("Failed to send message because {}", e),
-        };
-        let client_id = client.get_address().expect("Failed to get client id");
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create server because {}", e),
+            };
+            match client.send("Hello World!".to_raw()) {
+                Ok(_) => (),
+                Err(e) => panic!("Failed to send message because {}", e),
+            };
+            t1.send(client.get_address());
+        });
+
+        let client_id = t2.recv().unwrap().expect("Failed to get client id");
         let incoming_message = server.receive(&client_id, true).unwrap().to_string().unwrap();
         println!("Received message => {:?}", &incoming_message);
         assert_eq!(incoming_message, msg, "Received message corruption!");
@@ -575,21 +593,23 @@ mod tests {
 
     #[test]
     fn test_server_get_clients() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
             Err(e) => panic!("Failed to create server because {}", e),
         };
         let address_info = server.get_address_info().unwrap();
         let (ip, port) = rumtk_get_ip_port!(address_info);
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create client because {}", e),
-        };
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        let expected_client_id = client.get_address().expect("Failed to get client id");
+
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create client because {}", e),
+            };
+            t1.send(client.get_address());
+        });
+
+        let expected_client_id = t2.recv().unwrap().expect("Failed to get client id");
         let clients = server.get_client_ids();
         let incoming_client_id = clients.get(0).expect("Expected client to have connected!");
         println!("Connected client id => {}", &incoming_client_id);
@@ -623,6 +643,7 @@ mod tests {
 
     #[test]
     fn test_client_send() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let msg = RUMString::from("Hello World!");
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
@@ -630,17 +651,25 @@ mod tests {
         };
         let address_info = server.get_address_info().unwrap();
         let (ip, port) = rumtk_get_ip_port!(address_info);
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create server because {}", e),
-        };
-        match client.send(msg.to_raw()) {
-            Ok(_) => (),
-            Err(e) => panic!("Failed to send message because {}", e),
-        };
-        let clients = server.get_client_ids();
+
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create server because {}", e),
+            };
+            match client.send("Hello World!".to_raw()) {
+                Ok(_) => (),
+                Err(e) => panic!("Failed to send message because {}", e),
+            };
+            t1.send(()).unwrap();
+        });
+        t2.recv().unwrap();
+        let mut clients = server.get_client_ids();
+
+        while clients.is_empty() {
+            clients = server.get_client_ids();
+        }
+
         let incoming_client_id = clients.first().expect("Expected client to have connected!");
         let mut received_message = server.receive(incoming_client_id, true).unwrap();
         if received_message.is_empty() {
