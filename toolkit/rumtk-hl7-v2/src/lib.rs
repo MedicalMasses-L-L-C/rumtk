@@ -1259,16 +1259,22 @@ mod tests {
 
     #[test]
     fn test_mllp_connect() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(mllp_layer).unwrap();
-        let client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
-            Ok(client) => client,
-            Err(e) => panic!("{}", e),
-        };
-        rumtk_sleep!(1);
+
+        let connect_h = spawn(move || {
+            let client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+                Ok(client) => client,
+                Err(e) => panic!("{}", e),
+            };
+            t1.send(client).unwrap();
+        });
+
+        let client = t2.recv().unwrap();
         let mut connected_clients = rumtk_v2_mllp_get_client_ids!(&mllp_layer).unwrap();
         for i in 0..10 {
             if connected_clients.is_empty() {
@@ -1284,22 +1290,28 @@ mod tests {
 
     #[test]
     fn test_mllp_channel() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let empty_string = |s: RUMString| Ok::<RUMString, RUMString>(RUMString::from(""));
         let SAFE_LISTENER = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(&SAFE_LISTENER).unwrap();
-        let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
-            Ok(client) => client,
-            Err(e) => panic!("{}", e),
-        };
-        rumtk_sleep!(1);
+
+        let connect_h = spawn(move || {
+            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+                Ok(client) => client,
+                Err(e) => panic!("{}", e),
+            };
+            let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client).unwrap();
+            let mut server_channel = server_channels.get_mut(0).unwrap().clone();
+            let channel_address = server_channel.lock().unwrap().get_address_info().unwrap();
+            t1.send(channel_address).unwrap();
+        });
+
+        let channel_address = t2.recv().unwrap();
         let client_ids = rumtk_v2_mllp_get_client_ids!(&SAFE_LISTENER).unwrap();
         let client_id = client_ids.get(0).unwrap();
-        let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client).unwrap();
-        let mut server_channel = server_channels.get_mut(0).unwrap().clone();
-        let channel_address = server_channel.lock().unwrap().get_address_info().unwrap();
         assert_eq!(
             client_id,
             &channel_address,
@@ -1314,29 +1326,33 @@ mod tests {
 
     #[test]
     fn test_mllp_channel_async_communication() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let mut SAFE_LISTENER = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(SAFE_LISTENER).unwrap();
-        let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
-            Ok(client) => client,
-            Err(e) => panic!("{}", e),
-        };
-        rumtk_sleep!(1);
-        let client_ids = rumtk_v2_mllp_get_client_ids!(SAFE_LISTENER).unwrap();
-        let client_id = client_ids.get(0).unwrap().clone();
-        let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client).unwrap();
-        let mut server_channel = server_channels.get_mut(0).unwrap().clone();
-        let expected_message = RUMString::from("I ❤ my wife!");
-        let message_copy = expected_message.clone();
-        let send_thread = spawn(move || -> RUMResult<()> {
-            Ok(server_channel
+
+        let connect_h = spawn(move || {
+            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+                Ok(client) => client,
+                Err(e) => panic!("{}", e),
+            };
+            let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client).unwrap();
+            let mut server_channel = server_channels.get_mut(0).unwrap().clone();
+
+            let message_copy = RUMString::from("I ❤ my wife!");
+            server_channel
                 .lock()
                 .unwrap()
                 .send_message(&message_copy)
-                .unwrap())
+                .unwrap();
+            t1.send(true).unwrap();
         });
+        t2.recv().unwrap();
+
+        let client_ids = rumtk_v2_mllp_get_client_ids!(SAFE_LISTENER).unwrap();
+        let client_id = client_ids.get(0).unwrap().clone();
         //rumtk_sleep!(1);
         let received_messages = rumtk_exec_task!(async || -> RUMResult<MLLPClientMessages> {
             let mut received_message = SAFE_LISTENER
@@ -1356,6 +1372,9 @@ mod tests {
         .unwrap();
         let received_message = received_messages.get(0).unwrap();
 
+
+        let expected_message = RUMString::from("I ❤ my wife!");
+
         assert_eq!(
             &expected_message,
             received_message,
@@ -1370,30 +1389,35 @@ mod tests {
 
     #[test]
     fn test_mllp_hl7_echo() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let empty_string = |s: RUMString| Ok::<RUMString, RUMString>(RUMString::from(""));
         let mut SAFE_LISTENER = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
             Ok(mllp_listener) => mllp_listener,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(SAFE_LISTENER).unwrap();
-        let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
-            Ok(client) => client,
-            Err(e) => panic!("{}", e),
-        };
-        rumtk_sleep!(1);
-        let client_ids = rumtk_v2_mllp_get_client_ids!(SAFE_LISTENER).unwrap();
-        let client_id = client_ids.get(0).unwrap().clone();
-        let client_id_copy = client_id.clone();
-        let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client.clone()).unwrap();
-        let mut server_channel = server_channels.get_mut(0).unwrap().clone();
-        let server_channel_copy = server_channel.clone();
-        let send_thread = spawn(move || -> RUMResult<()> {
-            Ok(server_channel
+
+        let connect_h = spawn(move || {
+            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+                Ok(client) => client,
+                Err(e) => panic!("{}", e),
+            };
+
+            let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client.clone()).unwrap();
+            let mut server_channel = server_channels.get_mut(0).unwrap().clone();
+            server_channel
                 .lock()
                 .unwrap()
                 .send_message(HL7_V2_PDF_MESSAGE)
-                .unwrap())
+                .unwrap();
+            t1.send(safe_client).unwrap();
         });
+        let safe_client = t2.recv().unwrap();
+
+        let client_ids = rumtk_v2_mllp_get_client_ids!(SAFE_LISTENER).unwrap();
+        let client_id = client_ids.get(0).unwrap().clone();
+        let client_id_copy = client_id.clone();
+
         let safe_listener_copy = SAFE_LISTENER.clone();
         let received_messages = rumtk_exec_task!(async || -> RUMResult<MLLPClientMessages> {
             let mut received_message = safe_listener_copy
@@ -1423,6 +1447,7 @@ mod tests {
                 &received_message
             )
         );
+
         let safe_listener_copy2 = SAFE_LISTENER.clone();
         println!("Echoing message back to client!");
         let value = client_id_copy.clone();
