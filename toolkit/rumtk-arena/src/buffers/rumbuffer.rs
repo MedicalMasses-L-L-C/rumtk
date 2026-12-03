@@ -198,6 +198,18 @@ impl SizedRUMType for RUMBuffer {
     }
 }
 
+impl SizedRUMType for &RUMBuffer {
+    fn size(&self) -> usize {
+        self.size as usize
+    }
+}
+
+impl SizedRUMType for &&RUMBuffer {
+    fn size(&self) -> usize {
+        self.size as usize
+    }
+}
+
 impl AsRUMPtr for RUMBuffer {
     #[inline(always)]
     fn as_rum_ptr(&self) -> *const u8 {
@@ -209,7 +221,31 @@ impl AsRUMPtr for RUMBuffer {
     }
 }
 
+impl AsRUMPtr for &RUMBuffer {
+    #[inline(always)]
+    fn as_rum_ptr(&self) -> *const u8 {
+        self.data
+    }
+    #[inline(always)]
+    fn as_mut_rum_ptr(&mut self) -> *mut u8 {
+        self.data as *mut u8
+    }
+}
+
+impl AsRUMPtr for &&RUMBuffer {
+    #[inline(always)]
+    fn as_rum_ptr(&self) -> *const u8 {
+        self.data
+    }
+    #[inline(always)]
+    fn as_mut_rum_ptr(&mut self) -> *mut u8 {
+        self.data as *mut u8
+    }
+}
+
 impl AsRUMSlice for RUMBuffer {  }
+impl AsRUMSlice for &RUMBuffer {  }
+impl AsRUMSlice for &&RUMBuffer {  }
 
 impl AsRef<[u8]> for RUMBuffer {
     #[inline]
