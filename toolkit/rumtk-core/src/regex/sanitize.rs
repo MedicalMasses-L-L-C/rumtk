@@ -63,7 +63,7 @@ pub fn string_replace_all_matches<'a, 'b, 'c>(input: &'a str, expr: &'b str, rep
 }
 ///
 /// Removes all ANSI escape sequences from a string.
-///
+/// ```text
 ///     ANSI escape sequences can be used as a vector
 ///     to execute arbitrary commands. The attack vector is having an application log data containing
 ///     a specially crafted ANSI escape sequence payload such that an administrator with the correct
@@ -71,6 +71,7 @@ pub fn string_replace_all_matches<'a, 'b, 'c>(input: &'a str, expr: &'b str, rep
 ///
 ///     Limitations:
 ///         - Highly featured shell is required with full ANSI implementation.
+/// ```
 ///
 /// See this DefCon recording for more info!
 /// [DEF CON 31 - Weaponizing Plain Text ANSI Escape Sequences as a Forensic Nightmare - STÖK](https://www.youtube.com/watch?v=3T2Al3jdY38)
