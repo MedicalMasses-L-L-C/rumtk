@@ -66,7 +66,7 @@ mod tests {
     use crate::cpu::cpu_replace_byte;
     use crate::regex::*;
     use crate::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
-    use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions};
+    use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions, ASCII_FILTER};
     use std::process::Stdio;
     use std::sync::Arc;
     use std::thread::spawn;
@@ -101,7 +101,7 @@ mod tests {
     fn test_escaping_control() {
         let input = "\r\n\'\"\\";
         let expected = "\\r\\n\\'\\\"\\\\";
-        let result = strings::escape(input);
+        let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -115,8 +115,8 @@ mod tests {
     #[test]
     fn test_escaping_unicode() {
         let input = "❤";
-        let expected = "\\u2764";
-        let result = strings::escape(input);
+        let expected = "\\u{2764}";
+        let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn test_unescaping_unicode() {
         let input = "❤";
-        let escaped = strings::escape(input);
+        let escaped = rumtk_string_escape!(input, ASCII_FILTER);
         let expected = "❤";
         let result = RUMString::from_utf8(strings::unescape(escaped.as_str()).unwrap()).unwrap();
         println!(
@@ -206,7 +206,37 @@ mod tests {
     fn test_escaping_string() {
         let input = "I ❤ my wife!";
         let expected = "I \\u2764 my wife!";
-        let result = strings::escape(input);
+        let result = strings::basic_escape(input, Some(ASCII_FILTER));
+        println!(
+            "Input: {} Expected: {} Got: {}",
+            input,
+            expected,
+            result.as_str()
+        );
+        assert_eq!(expected, result.as_str(), "Incorrect string escaping!");
+        println!("Passed!")
+    }
+
+    #[test]
+    fn test_escaping_string_macro() {
+        let input = "I ❤ my wife!";
+        let expected = "I \\u{2764} my wife!";
+        let result = rumtk_string_escape!(input);
+        println!(
+            "Input: {} Expected: {} Got: {}",
+            input,
+            expected,
+            result.as_str()
+        );
+        assert_eq!(expected, result.as_str(), "Incorrect string escaping!");
+        println!("Passed!")
+    }
+
+    #[test]
+    fn test_escaping_string_macro_with_exception() {
+        let input = "I ❤ my wife!";
+        let expected = "I \\u2764 my wife!";
+        let result = rumtk_string_escape!(input, ASCII_FILTER);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
