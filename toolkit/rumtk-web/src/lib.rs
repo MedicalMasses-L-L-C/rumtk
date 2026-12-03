@@ -51,7 +51,6 @@ mod tests {
     use rand::random;
     use rumtk_core::buffers::buffer_to_str;
     use rumtk_core::strings::{rumtk_format, RUMString};
-    use rumtk_core::{rumtk_new_lock, rumtk_sleep};
     use std::thread::spawn;
 
 
@@ -209,8 +208,7 @@ mod tests {
     fn test_job_run() {
         const HELLO_STR: &str = "Hello World";
 
-        let workers: usize = 5;
-        rumtk_web_init_job_manager!(&workers);
+        rumtk_web_init_job_manager!(&5);
 
         async fn basic_processor() -> JobResult {
             let result = RUMString::from(HELLO_STR);
@@ -218,14 +216,21 @@ mod tests {
             Ok(Some(rendered?))
         }
 
-        let app_state = rumtk_new_lock!(AppState::default());
         let mut params = RUMWebData::new();
-        let job_id = rumtk_web_get_job_manager!().unwrap().spawn_task(basic_processor()).unwrap();
+        let job_id = rumtk_web_get_job_manager!()
+            .expect("Job manager not initialized")
+            .spawn_task(basic_processor())
+            .expect("Failed to spawn job");
         params.insert(RUMString::from(PARAMS_ID), job_id.to_string());
 
-        let result = rumtk_web_get_job_manager!().unwrap().wait_on(&job_id).unwrap().unwrap().unwrap().unwrap();
-
-        rumtk_sleep!(1);
+        let result = rumtk_web_get_job_manager!()
+            .expect("Job manager not initialized")
+            .wait_on(&job_id)
+            .expect("Failed to wait on job")
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        
         let rendered = result.to_string();
 
         assert_eq!(&rendered, HELLO_STR, "Job returned the wrong result!");
@@ -234,6 +239,7 @@ mod tests {
     ///////////////////////////////////Endpoint Tests/////////////////////////////////////////////////
     #[test]
     fn test_run_app() {
+        let port = random::<u16>();
         pub fn index(app_state: SharedAppState) -> RenderedPageComponentsResult {
             let title_params = rumtk_web_params_map!([("title", "Hello World!")]);
             let title = title(&[], title_params.get_inner(), app_state.clone())?.to_string();
@@ -252,7 +258,8 @@ mod tests {
         );
         rumtk_web_run_app!(
             app_components,
-            app_switches
+            app_switches,
+            port
         );
     }
     #[test]

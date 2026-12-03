@@ -1297,15 +1297,32 @@ pub mod mllp_v2_api {
     /// ```
     ///
     /// ```
+    /// use std::thread::spawn;
     /// use rumtk_core::base::RUMResult;
+    /// use rumtk_core::rumtk_sleep;
     /// use rumtk_hl7_v2::hl7_v2_mllp::mllp_v2::{MLLP_FILTER_POLICY, LOCALHOST};
     /// use rumtk_hl7_v2::{rumtk_v2_mllp_listen, rumtk_v2_mllp_get_client_ids, rumtk_v2_mllp_connect, rumtk_v2_mllp_get_ip_port};
     /// use rumtk_core::strings::{rumtk_format, RUMString, RUMStringConversions};
     ///
     /// let mllp = rumtk_v2_mllp_listen!(MLLP_FILTER_POLICY::NONE, true).unwrap();
     /// let (ip, port) = rumtk_v2_mllp_get_ip_port!(mllp).unwrap();
-    /// let safe_client = rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE).unwrap();
-    /// let results = rumtk_v2_mllp_get_client_ids!(mllp).unwrap();
+    /// let (t1, t2) = std::sync::mpsc::channel();
+    ///
+    /// let connect_h = spawn(move || {
+    ///     let safe_client = rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE).unwrap();
+    ///     t1.send(safe_client);
+    /// });
+    /// let safe_client = t2.recv().unwrap();
+    ///
+    /// let mut results = rumtk_v2_mllp_get_client_ids!(mllp).unwrap();
+    /// let mut attempts = 0;
+    ///
+    /// while (results.is_empty() && attempts < 10) {
+    ///     attempts += 1;
+    ///     rumtk_sleep!(0.5);
+    ///     results = rumtk_v2_mllp_get_client_ids!(mllp).unwrap();
+    /// }
+    ///
     /// assert_eq!(results.is_empty(), false, "Expected to see clients connected to listener!");
     /// ```
     ///
