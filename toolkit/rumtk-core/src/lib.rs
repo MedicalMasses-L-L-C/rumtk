@@ -66,7 +66,7 @@ mod tests {
     use crate::cpu::cpu_replace_byte;
     use crate::regex::*;
     use crate::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
-    use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions, ASCII_FILTER};
+    use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions, ASCII_ESCAPE_PREFIX_DEFAULT};
     use std::process::Stdio;
     use std::sync::Arc;
     use std::thread::spawn;
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn test_unescaping_unicode() {
         let input = "❤";
-        let escaped = rumtk_string_escape!(input, ASCII_FILTER);
+        let escaped = rumtk_string_escape!(input, ASCII_ESCAPE_PREFIX_DEFAULT);
         let expected = "❤";
         let result = RUMString::from_utf8(strings::unescape(escaped.as_str()).unwrap()).unwrap();
         println!(
@@ -205,8 +205,8 @@ mod tests {
     #[test]
     fn test_escaping_string() {
         let input = "I ❤ my wife!";
-        let expected = "I \\u2764 my wife!";
-        let result = strings::basic_escape(input, Some(ASCII_FILTER));
+        let expected = "I \\x2764 my wife!";
+        let result = strings::string_escape(input, ASCII_ESCAPE_PREFIX_DEFAULT);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn test_escaping_string_macro() {
         let input = "I ❤ my wife!";
-        let expected = "I \\u{2764} my wife!";
+        let expected = "I \\x{2764} my wife!";
         let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
@@ -235,8 +235,8 @@ mod tests {
     #[test]
     fn test_escaping_string_macro_with_exception() {
         let input = "I ❤ my wife!";
-        let expected = "I \\u2764 my wife!";
-        let result = rumtk_string_escape!(input, ASCII_FILTER);
+        let expected = "I \\x2764 my wife!";
+        let result = rumtk_string_escape!(input, ASCII_ESCAPE_PREFIX_DEFAULT);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn test_autodecode_utf8() {
         let input = "I ❤ my wife!";
-        let result = strings::try_decode(input.as_bytes()).unwrap();
+        let result = strings::string_try_decode(input.as_bytes()).unwrap();
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn test_decode() {
         let input = "I ❤ my wife!";
-        let result = strings::try_decode_with(input.as_bytes(), "utf-8").unwrap();
+        let result = strings::string_try_decode_with(input.as_bytes(), "utf-8").unwrap();
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -805,7 +805,7 @@ mod tests {
         };
 
         let hw_str = rumtk_serialize!(&hw).unwrap();
-        let hw_escaped_str = strings::basic_escape(&hw_str, None);
+        let hw_escaped_str = strings::string_escape(&hw_str, ASCII_ESCAPE_PREFIX_DEFAULT);
         println!("Escaped => {}", hw_escaped_str);
 
         let hw_unescaped_str = strings::unescape_string(&hw_escaped_str).unwrap();

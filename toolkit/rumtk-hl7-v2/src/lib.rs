@@ -67,13 +67,13 @@ mod tests {
     use rumtk_core::cpu::{cpu_collect, CPUTokenIndexCollection, CPU_SEARCH_WINDOW_256_SIZE};
     use rumtk_core::regex::{string_search_named_captures, SearchGroups};
     use rumtk_core::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
-    use rumtk_core::strings::{basic_escape, rumtk_format, AsStr, RUMArrayConversions, RUMString, StringUtils};
+    use rumtk_core::strings::{rumtk_format, string_escape, AsStr, RUMArrayConversions, RUMString, StringUtils, ASCII_ESCAPE_PREFIX_DEFAULT};
     use rumtk_core::{rumtk_benchmark_snippet, rumtk_create_task, rumtk_deserialize, rumtk_exec_task, rumtk_resolve_task, rumtk_serialize, rumtk_sleep};
     use std::thread::spawn;
     use std::time::Instant;
     /**********************************Constants**************************************/
     use crate::hl7_v2_datasets::{hl7_v2_messages::*, hl7_v2_test_fragments::*};
-    use crate::hl7_v2_sanitize::sanitize_hl7_v2;
+    use crate::hl7_v2_sanitize::hl7_v2_sanitize;
 
     const PORT: u16 = 55550;
     /*********************************Test Cases**************************************/
@@ -118,13 +118,13 @@ mod tests {
     }
 
     #[test]
-    fn test_sanitize_hl7_v2_message() {
+    fn test_hl7_v2_sanitize_message() {
         let message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.clone().as_bytes());
         let mut raw = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.clone().as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw);
+        let sanitized_message = hl7_v2_sanitize(&mut raw).unwrap();
         println!("{:?}", buffer_to_str(message.as_slice()).unwrap());
         println!("{:?}", buffer_to_str(sanitized_message.as_slice()).unwrap());
-        
+
         assert!(
             message.contains(&('\n' as u8)),
             "Raw message has new line characters."
@@ -140,7 +140,7 @@ mod tests {
     fn test_tokenize_hl7_v2_message() {
         let encode_chars = V2ParserCharacters::new();
         let message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(message);
+        let sanitized_message = hl7_v2_sanitize(message);
         println!("Input => {:?}", &sanitized_message);
         println!("Parse chars => {:#?}", &encode_chars);
 
@@ -157,7 +157,7 @@ mod tests {
     fn test_load_hl7_v2_encoding_characters() {
         let encode_chars = V2ParserCharacters::new();
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut message);
+        let sanitized_message = hl7_v2_sanitize(&mut message).unwrap();
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         println!("{:#?}", encode_chars);
         assert!(
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn test_extract_hl7_v2_message_segments() {
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut message);
+        let sanitized_message = hl7_v2_sanitize(&mut message).unwrap();
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         let parsed_segments = V2Message::extract_segments(sanitized_message.freeze(), &encode_chars).unwrap();
 
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn test_extract_hl7_v2_message_scrambled_segments() {
         let mut message = RUMBuffer::from(HL7_V2_SCRAMBLED.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut message);
+        let sanitized_message = hl7_v2_sanitize(&mut message).unwrap();
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         println!("{}", buffer_to_str(&sanitized_message.as_slice()).unwrap());
         let parsed_segments = V2Message::extract_segments(sanitized_message.freeze(), &encode_chars).unwrap();
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn test_load_hl7_v2_two_segments_parsed_correctly() {
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_TWO_SEGMENTS.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut message);
+        let sanitized_message = hl7_v2_sanitize(&mut message).unwrap();
         let message = V2Message::try_from(sanitized_message.clone()).unwrap();
         let generated = rumtk_v2_generate_message!(message);
 
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn test_load_hl7_v2_message() {
         let mut message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut message);
+        let sanitized_message = hl7_v2_sanitize(&mut message).unwrap();
         let message = V2Message::try_from(sanitized_message).unwrap();
         println!("{}", rumtk_serialize!(&message).unwrap_or_default());
         assert!(
@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn test_load_hl7_v2_message_wir_iis() {
         let mut raw_message = RUMBuffer::from(HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = V2Message::try_from(&sanitized_message).unwrap();
         assert!(
             message.segment_exists(V2_SEGMENT_IDS(b"MSH")),
@@ -395,7 +395,7 @@ mod tests {
     #[test]
     fn test_load_hl7_v2_utf8_message() {
         let mut raw_message = RUMBuffer::from(HL7_V2_PDF_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = V2Message::try_from(&sanitized_message).unwrap();
         let pid = message.get(V2_SEGMENT_IDS(b"PID"), 1).unwrap();
         let orc = message.get(V2_SEGMENT_IDS(b"ORC"), 1).unwrap();
@@ -447,7 +447,7 @@ mod tests {
     #[test]
     fn test_handle_hl7_v2_message_with_repeating_fields() {
         let mut raw_message = RUMBuffer::from(HL7_V2_REPEATING_FIELD_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = V2Message::try_from(sanitized_message).unwrap();
         let msh = message.get(V2_SEGMENT_IDS(b"MSH"), 1).unwrap();
         let binding = msh
@@ -511,7 +511,7 @@ mod tests {
     #[test]
     fn test_generating_v2_message_wir() {
         let mut raw_message = RUMBuffer::from(HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let generated_message_string = rumtk_v2_generate_message!(&message);
         let generated_message = rumtk_v2_parse_message!(&generated_message_string).unwrap();
@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn test_generating_v2_message_pdf() {
         let mut raw_message = RUMBuffer::from(HL7_V2_PDF_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let generated_message_string = rumtk_v2_generate_message!(&message);
         let generated_message = rumtk_v2_parse_message!(&generated_message_string).unwrap();
@@ -539,7 +539,7 @@ mod tests {
     #[test]
     fn test_generating_v2_message_repeated_fields() {
         let mut raw_message = RUMBuffer::from(HL7_V2_REPEATING_FIELD_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let generated_message_string = rumtk_v2_generate_message!(&message);
         let generated_message = rumtk_v2_parse_message!(&generated_message_string).unwrap();
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn test_load_hl7_v2_message_macro() {
         let mut raw_message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         assert!(
             message.segment_exists(V2_SEGMENT_IDS(b"MSH")),
@@ -649,7 +649,7 @@ mod tests {
     #[test]
     fn test_load_large_message_check_all_segments_present() {
         let mut raw_message = RUMBuffer::from(V2_TEST_LARGE_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let all_segments = vec![b"MSH",b"PID",b"ORC",b"OBR",b"DG1",b"OBX",b"SPM"];
 
@@ -664,7 +664,7 @@ mod tests {
     #[test]
     fn test_load_large_message_check_correct_count_of_duplicate_dg1_segment() {
         let mut raw_message = RUMBuffer::from(V2_TEST_LARGE_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(sanitized_message).unwrap();
         let all_segments = vec![(b"MSH",1),(b"PID",1),(b"ORC",1),(b"OBR",2),(b"DG1",3),(b"OBX",2048),(b"SPM",2)];
 
@@ -698,7 +698,7 @@ mod tests {
     fn test_find_hl7_v2_message_component_macro() {
         let pattern = "PID(1)5.4";
         let mut raw_message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let component = rumtk_v2_find_component!(message, pattern).unwrap();
         let expected = "III";
@@ -716,7 +716,7 @@ mod tests {
     fn test_find_hl7_v2_message_component_simple_macro() {
         let pattern = "PID5.4";
         let mut raw_message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let component = rumtk_v2_find_component!(message, pattern).unwrap();
         let expected = "III";
@@ -887,7 +887,7 @@ mod tests {
         let location = "PD113"; //EVN|A01|200708181123||\n\r; PD113 => segment = PD1, field = 13
         let expected_component = "20150625";
         let mut raw_message = RUMBuffer::from(VXU_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let component = rumtk_v2_find_component!(message, location).unwrap();
         assert_eq!(expected_component, component.as_str(), "We are not using the correct component for this test. Check that the original test message has not changed and update the location string appropriately!");
@@ -1066,7 +1066,7 @@ mod tests {
     #[test]
     fn test_validated_cast_component_to_type() {
         let mut raw_message = RUMBuffer::from(DEFAULT_HL7_V2_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let encode_chars = V2ParserCharacters::from(&sanitized_message).unwrap();
         let v2_component = V2ComponentTypeDescriptor::new(
             "date",
@@ -1139,7 +1139,7 @@ mod tests {
             "Incorrect encoded message size!"
         );
 
-        let decoded = mllp_decode(&encoded).unwrap();
+        let decoded = mllp_decode(&encoded).unwrap().to_string().unwrap();
         let decoded_size = decoded.len();
 
         assert_eq!(
@@ -1162,7 +1162,7 @@ mod tests {
 
     #[test]
     fn test_mllp_listen() {
-        let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
+        let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::None, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
@@ -1180,10 +1180,10 @@ mod tests {
 
     #[test]
     fn test_mllp_get_ids() {
-        let mllp = rumtk_v2_mllp_listen!(MLLP_FILTER_POLICY::NONE, true).unwrap();
+        let mllp = rumtk_v2_mllp_listen!(MLLP_FILTER_POLICY::None, true).unwrap();
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(mllp).unwrap();
 
-        let safe_client = rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE).unwrap();
+        let safe_client = rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None).unwrap();
 
 
         rumtk_sleep!(1);
@@ -1206,7 +1206,7 @@ mod tests {
 
     #[test]
     fn test_mllp_get_ip() {
-        let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
+        let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::None, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
@@ -1217,14 +1217,14 @@ mod tests {
     fn test_mllp_echo() {
         static EXPECTED_MESSAGE: &str = "Hello World";
         let (t1, t2) = std::sync::mpsc::channel();
-        let safe_listener = rumtk_v2_mllp_listen!(PORT, MLLP_FILTER_POLICY::NONE, true).unwrap();
+        let safe_listener = rumtk_v2_mllp_listen!(PORT, MLLP_FILTER_POLICY::None, true).unwrap();
         t1.send(true).unwrap();
 
 
         let send_h = spawn(move || -> RUMResult<()> {
             t2.recv().unwrap();
             let message = RUMString::from("Hello World");
-            let mut safe_client_attempt = rumtk_v2_mllp_connect!(PORT, MLLP_FILTER_POLICY::NONE);
+            let mut safe_client_attempt = rumtk_v2_mllp_connect!(PORT, MLLP_FILTER_POLICY::None);
 
             let safe_client = safe_client_attempt?;
             let (ip, port) = rumtk_v2_mllp_get_ip_port!(&safe_client)?;
@@ -1248,7 +1248,7 @@ mod tests {
             results = rumtk_v2_mllp_receive!(&safe_listener, &client_id).unwrap();
         }
 
-        let result = results.get(0).unwrap();
+        let result = results.get(0).unwrap().to_string().unwrap();
 
         assert_eq!(
             result, EXPECTED_MESSAGE,
@@ -1260,14 +1260,14 @@ mod tests {
     #[test]
     fn test_mllp_connect() {
         let (t1, t2) = std::sync::mpsc::channel();
-        let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
+        let mllp_layer = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::None, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(mllp_layer).unwrap();
 
         let connect_h = spawn(move || {
-            let client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+            let client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None) {
                 Ok(client) => client,
                 Err(e) => panic!("{}", e),
             };
@@ -1292,14 +1292,14 @@ mod tests {
     fn test_mllp_channel() {
         let (t1, t2) = std::sync::mpsc::channel();
         let empty_string = |s: RUMString| Ok::<RUMString, RUMString>(RUMString::from(""));
-        let safe_listener = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
+        let safe_listener = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::None, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(&safe_listener).unwrap();
 
         let connect_h = spawn(move || {
-            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None) {
                 Ok(client) => client,
                 Err(e) => panic!("{}", e),
             };
@@ -1332,14 +1332,14 @@ mod tests {
     #[test]
     fn test_mllp_channel_async_communication() {
         let (t1, t2) = std::sync::mpsc::channel();
-        let mut safe_listener = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
+        let mut safe_listener = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::None, true) {
             Ok(mllp_layer) => mllp_layer,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(&safe_listener).unwrap();
 
         let connect_h = spawn(move || {
-            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None) {
                 Ok(client) => client,
                 Err(e) => panic!("{}", e),
             };
@@ -1380,14 +1380,14 @@ mod tests {
             Ok(received_message)
         })
         .unwrap();
-        let received_message = received_messages.get(0).unwrap();
+        let received_message = received_messages.get(0).unwrap().to_string().unwrap();
 
 
         let expected_message = RUMString::from("I ❤ my wife!");
 
         assert_eq!(
             &expected_message,
-            received_message,
+            &received_message,
             "{}",
             rumtk_format!(
                 "Issue sending message through channel! Expected: {} Received: {}",
@@ -1401,14 +1401,14 @@ mod tests {
     fn test_mllp_hl7_echo() {
         let (t1, t2) = std::sync::mpsc::channel();
         let empty_string = |s: RUMString| Ok::<RUMString, RUMString>(RUMString::from(""));
-        let mut safe_listener = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::NONE, true) {
+        let mut safe_listener = match rumtk_v2_mllp_listen!(0, MLLP_FILTER_POLICY::None, true) {
             Ok(mllp_listener) => mllp_listener,
             Err(e) => panic!("{}", e),
         };
         let (ip, port) = rumtk_v2_mllp_get_ip_port!(&safe_listener).unwrap();
 
         let connect_h = spawn(move || {
-            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::NONE) {
+            let safe_client = match rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None) {
                 Ok(client) => client,
                 Err(e) => panic!("{}", e),
             };
@@ -1450,7 +1450,7 @@ mod tests {
             Ok(received_message)
         })
         .unwrap();
-        let received_message = received_messages.get(0).unwrap();
+        let received_message = received_messages.get(0).unwrap().to_string().unwrap();
 
         assert_eq!(
             &HL7_V2_PDF_MESSAGE,
@@ -1486,11 +1486,11 @@ mod tests {
                     .receive_client_messages(&client_id_copy)
                     .await?;
             }
-            println!("Echoed message: {}", &echoed_messages.first().unwrap());
+            println!("Echoed message: {}", &echoed_messages.first().unwrap().to_string().unwrap());
             Ok(echoed_messages)
         })
         .unwrap();
-        let echoed_message = echoed_messages.get(0).unwrap();
+        let echoed_message = echoed_messages.get(0).unwrap().to_string().unwrap();
 
         assert_eq!(
             &HL7_V2_PDF_MESSAGE,
@@ -1509,10 +1509,10 @@ mod tests {
     #[test]
     fn test_deserialize_escaped_v2_message() {
         let mut raw_message = RUMBuffer::from(V2_JSON_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut raw_message);
+        let sanitized_message = hl7_v2_sanitize(&mut raw_message).unwrap();
         let message = rumtk_v2_parse_message!(&sanitized_message).unwrap();
         let serialized = rumtk_serialize!(&message).unwrap();
-        let escaped = basic_escape(&serialized, Some(&vec![]));
+        let escaped = string_escape(&serialized, ASCII_ESCAPE_PREFIX_DEFAULT);
         let deserialized = rumtk_deserialize!(&escaped).unwrap();
 
         assert_eq!(
@@ -1550,7 +1550,8 @@ mod tests {
     fn test_deserialize_large_v2_message() {
         // I split the sanitization step from the parsing core logic.
         // Preferred usage is `rumtk-sanitize --filter hl7 | rumtk-hl7-v2-parse`
-        let filtered = sanitize_hl7_v2(V2_TEST_LARGE_MESSAGE.as_bytes());
+        let mut data = RUMBuffer::from(V2_TEST_LARGE_MESSAGE);
+        let filtered = hl7_v2_sanitize(&mut data).unwrap();
         let message = rumtk_v2_parse_message!(filtered).unwrap();
         let message_str = rumtk_serialize!(&message).unwrap();
         let deserialized: V2Message = rumtk_deserialize!(&message_str).unwrap();
@@ -1622,7 +1623,7 @@ mod tests {
         let buffer = RUMBuffer::from(V2_TEST_LARGE_MESSAGE.as_bytes());
 
         let (r, time) = rumtk_benchmark_snippet!(|| for b in buffer.split_fast('\r' as u8) {});
-        
+
         assert!(time <= 5000, "buffer split of segments in large message took {} microseconds [> 5000 us]!", time);
     }
 
@@ -1685,7 +1686,7 @@ mod tests {
     #[test]
     fn test_parser_benchmark() {
         let mut buffer = RUMBuffer::from(V2_TEST_LARGE_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut buffer);
+        let sanitized_message = hl7_v2_sanitize(&mut buffer).unwrap();
 
         let (r, time) = rumtk_benchmark_snippet!(|| V2Message::try_from_buffer(sanitized_message));
 
@@ -1697,7 +1698,7 @@ mod tests {
     #[test]
     fn test_parser_including_message_drop_benchmark() {
         let mut buffer = RUMBuffer::from(V2_TEST_LARGE_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut buffer);
+        let sanitized_message = hl7_v2_sanitize(&mut buffer).unwrap();
 
         let (r, time) = rumtk_benchmark_snippet!(|| {
             let message = V2Message::try_from_buffer(sanitized_message).unwrap();
@@ -1712,7 +1713,7 @@ mod tests {
     #[test]
     fn test_parser_including_small_message_drop_benchmark() {
         let mut buffer = RUMBuffer::from(HL7_V2_REPEATING_FIELD_MESSAGE.as_bytes());
-        let sanitized_message = sanitize_hl7_v2(&mut buffer);
+        let sanitized_message = hl7_v2_sanitize(&mut buffer).unwrap();
 
         let (r, time) = rumtk_benchmark_snippet!(|| {
             let message = V2Message::try_from_buffer(sanitized_message).unwrap();

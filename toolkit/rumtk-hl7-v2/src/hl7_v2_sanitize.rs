@@ -19,9 +19,9 @@
  */
 use crate::hl7_v2_constants::V2_SEGMENT_TERMINATOR;
 use rumtk_core::base::RUMResult;
-use rumtk_core::buffers::{buffer_replace_in_place, buffer_trim};
+use rumtk_core::buffers::{buffer_replace_in_place, buffer_trim, RUMBuffer};
 use rumtk_core::rumtk_string_escape;
-use rumtk_core::strings::{string_escape, string_try_decode, RUMString, ASCII_ESCAPE_PREFIX_UPPER};
+use rumtk_core::strings::{string_escape, string_try_decode, RUMString, RUMStringConversions, ASCII_ESCAPE_PREFIX_UPPER};
 
 pub const MIN_ASCII_READABLE: u8 = 32;
 pub const MAX_ASCII_READABLE: u8 = 126;
@@ -137,12 +137,12 @@ pub const ALLOWED_NONPRINT_ASCII: &[char; 3] = &[
 /// ```
 ///
 #[inline(always)]
-pub fn hl7_v2_sanitize(data: &mut [u8]) -> RUMResult<RUMString> {
+pub fn hl7_v2_sanitize(data: &mut [u8]) -> RUMResult<RUMBuffer> {
     buffer_replace_in_place(data, &['\n' as u8], &['\r' as u8]);
     let trimmed = buffer_trim(&data);
     let utf8 = string_try_decode(trimmed)?;
     let escaped = hl7_v2_escape(&utf8);
-    Ok(escaped)
+    Ok(escaped.to_buffer())
 }
 
 ///
