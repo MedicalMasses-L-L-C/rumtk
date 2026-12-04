@@ -197,7 +197,7 @@ pub fn buffer_find_byte(buffer: &[u8], byte: u8) -> Option<usize> {
 
 #[inline(always)]
 pub fn buffer_find(buffer: &[u8], pattern: &[u8]) -> usize {
-    if buffer.is_empty() {
+    if buffer.is_empty() || buffer.len() < pattern.len() {
         return buffer.len();
     }
 
@@ -305,9 +305,8 @@ pub fn buffer_replace(buffer: &[u8], pattern: &[u8], replacement: &[u8]) -> RUMB
 }
 
 #[inline]
-pub fn buffer_trim(buffer: &[u8]) -> RUMBuffer {
-    let trimmed = buffer_slice_trim(buffer);
-    RUMBuffer::from_parts(trimmed.as_ptr(), trimmed.len(), false)
+pub fn buffer_trim(buffer: &[u8]) -> &[u8] {
+    buffer_slice_trim(buffer)
 }
 
 #[inline(always)]

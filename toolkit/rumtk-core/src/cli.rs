@@ -260,7 +260,6 @@ pub mod cli_utils {
         // Create an unbuffered File handle from file descriptor 1 (stdout)
         let locked = stdout().lock();
         let stdout_fd = locked.as_raw_fd();
-        println!("stdin_fd: {}", stdout_fd);
 
         let mut file = BufWriter::new(unsafe { std::fs::File::from_raw_fd(stdout_fd) });
 
@@ -349,7 +348,7 @@ pub mod macros {
                 $field_name:ident : $field_typ:ty
             ),* $(,)?
         ) => {
-            #[derive($crate::types::RUMCLIParser, Debug)]
+            #[derive($crate::types::RUMCLIParser, Default, Debug)]
             #[command(author, version, about, long_about = None)]
             pub struct RUMTKInterfaceArgs {
                 $(
@@ -585,7 +584,7 @@ pub mod macros {
     /// }
     /// ```
     ///
-    /// ## Notes
+    /// ## Disclosures
     ///
     /// I let `Claude Opus 5` help complete this macro. I did not understand how to wire the
     /// token tree muncher into the argument pattern to pass to [rumtk_cli_define_args](crate::rumtk_cli_define_args)
@@ -623,7 +622,7 @@ pub mod macros {
 
             $crate::rumtk_cli_define_args!($($cli_args)*);
 
-            let args = RUMTKInterfaceArgs::parse();
+            let args = RUMTKInterfaceArgs::try_parse().unwrap_or_default();
 
             match run_direct(&args, $logic) {
                 Ok(_) => {},

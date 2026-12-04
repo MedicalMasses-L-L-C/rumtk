@@ -26,7 +26,7 @@ pub mod v2_base_types {
     use rumtk_core::buffers::*;
     use rumtk_core::buffers::{buffer_find, buffer_to_str, is_unique_bytes};
     use rumtk_core::maths::generate_tenth_factor;
-    use rumtk_core::search::rumtk_search::{
+    use rumtk_core::regex::{
         string_search, string_search_named_captures, SearchGroups,
     };
     use rumtk_core::serde::json::{RUMDeJson, RUMSerJson};
@@ -252,16 +252,17 @@ pub mod v2_base_types {
 
         fn from_v2_default(expr: &str) -> V2SearchIndex {
             let expr_groups: SearchGroups =
-                string_search_named_captures(expr, REGEX_V2_SEARCH_DEFAULT, "1").unwrap();
-            let _segment = expr_groups.get("segment").unwrap();
+                string_search_named_captures(expr, REGEX_V2_SEARCH_DEFAULT).unwrap();
+            let default_group = RUMString::from("1");
+            let _segment = expr_groups.get("segment").unwrap_or(&default_group);
             let _segment_group: u8 = expr_groups
                 .get("segment_group")
-                .unwrap()
+                .unwrap_or(&default_group)
                 .parse()
                 .unwrap_or(1);
-            let _field: i16 = expr_groups.get("field").unwrap().parse().unwrap_or(1);
-            let _sub_field: u8 = expr_groups.get("sub_field").unwrap().parse().unwrap_or(1);
-            let _component: i16 = expr_groups.get("component").unwrap().parse().unwrap_or(1);
+            let _field: i16 = expr_groups.get("field").unwrap_or(&default_group).parse().unwrap_or(1);
+            let _sub_field: u8 = expr_groups.get("sub_field").unwrap_or(&default_group).parse().unwrap_or(1);
+            let _component: i16 = expr_groups.get("component").unwrap_or(&default_group).parse().unwrap_or(1);
             V2SearchIndex::new(_segment, _segment_group, _field, _sub_field, _component)
         }
 
@@ -543,7 +544,7 @@ pub mod v2_base_types {
         /// Return an instance of V2DateTime. This instance may be empty if the input is malformed.
         ///
         pub fn from_str(item: &str) -> RUMResult<V2DateTime> {
-            let offset = string_search(item, REGEX_DT_TIMEZONE, "")?;
+            let offset = string_search(item, REGEX_DT_TIMEZONE)?;
             let time_part = item.replace(&offset.as_str(), "");
             let dt_vec: Vec<&str> = time_part.split('.').collect();
             let (year, month, day, hour, minute, second) =
@@ -846,7 +847,7 @@ pub mod v2_base_types {
 
 pub mod v2_primitives {
     pub use crate::hl7_v2_base_types::v2_base_types::*;
-    use rumtk_core::search::rumtk_search::string_search;
+    use rumtk_core::regex::string_search;
     use rumtk_core::strings::{
         rumtk_format, AsStr, RUMString, StringUtils, DOT_STR,
     };
@@ -869,11 +870,11 @@ pub mod v2_primitives {
 
     /****************************** API *****************************************/
     fn validate_type(input: &str, regex: &str) -> V2Result<RUMString> {
-        let r = string_search(input, regex, "")?;
-        if r.len() > 0 {
-            Ok(r)
-        } else {
-            Err(rumtk_format!("Empty results detected! Input string validation failure! Input: {}\nRegex used: {}", input, regex))
+        let r = string_search(input, regex)?;
+
+        match r.is_empty() {
+            true => Err(rumtk_format!("Empty results detected! Input string validation failure! Input: {}\nRegex used: {}", input, regex)),
+            false => Ok(r.to_string())
         }
     }
 

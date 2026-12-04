@@ -22,7 +22,7 @@ use crate::types::HTMLResult;
 use crate::{RUMWebRedirect, RUMWebTemplate};
 use pulldown_cmark::Options;
 use rumtk_core::base::RUMResult;
-use rumtk_core::search::rumtk_search::string_replace_all_matches;
+use rumtk_core::regex::string_replace_all_matches;
 use rumtk_core::strings::{
     rumtk_format, AsStr, GraphemePatternPair, RUMString,
 };
@@ -87,7 +87,7 @@ pub fn rumtk_web_trim_rendered_html(html: String) -> RUMResult<String> {
         .trim(&TEMPLATE_NEWLINE_COMPONENT_PATTERN)
         .trim(&TEMPLATE_NEWLINE_COMPONENT_PATTERN)
         .to_string();
-    string_replace_all_matches(filtered.as_str(), TEMPLATE_MIDDLE_REGEX, TEMPLATE_MIDDLE_REPLACEMENT)
+    Ok(string_replace_all_matches(filtered.as_str(), TEMPLATE_MIDDLE_REGEX, TEMPLATE_MIDDLE_REPLACEMENT)?.into())
 }
 
 #[inline]
@@ -310,7 +310,7 @@ macro_rules! rumtk_web_post_process_html {
 ///
 /// let app_state = SharedAppState::default();
 /// let params = rumtk_web_params_map!([("", "")]);
-/// let mydiv = div("story", params.get_inner(), app_state).unwrap().to_string();
+/// let mydiv = div("", "story", "div-default", app_state).unwrap().to_string();
 ///
 /// let expected_page = RUMString::from("<div class='div-default'>story</div>");
 /// let page_response = rumtk_web_render_page_contents!(

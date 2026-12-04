@@ -119,11 +119,11 @@ communication and automation in medicine.
     - [x] Allow reading of JSON or HL7 messages
     - [ ] Tests
     - [ ] Fuzz Targets
-- [ ] Sanitizer Utility
+- [x] Sanitizer Utility
     - [x] HTML Fragment Sanitization
-    - [ ] ASCII Escape Sequence Sanitization
-    - [ ] HL7 V2 Message Sanitization
-    - [ ] Tests
+    - [x] ASCII Escape Sequence Sanitization
+    - [x] HL7 V2 Message Sanitization
+    - [x] Tests
 - [ ] HL7 v2 to FHIR Conversion
     - [ ] HL7 v2 to FHIR Basic Mapping
     - [ ] HL7 v2 to FHIR Custom Mappings

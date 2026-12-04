@@ -19,7 +19,7 @@
  */
 use rumtk_core::buffers::buffer_to_string;
 use rumtk_core::buffers::*;
-use rumtk_core::search::rumtk_search::string_find_value;
+use rumtk_core::regex::string_find_value;
 use rumtk_core::serde::{RUMDeJson, RUMSerJson};
 use rumtk_core::strings::RUMString;
 use rumtk_web::conversions::to_data_uri;

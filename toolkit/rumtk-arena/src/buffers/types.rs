@@ -56,7 +56,7 @@ impl<'a, 'b> Iterator for RUMSliceSplitIter<'a, 'b> {
     fn next(&mut self) -> Option<Self::Item> {
         self.last = buffer_find(self.remainder, self.pattern);
 
-        if self.remainder.len() > 0 {
+        if !self.remainder.is_empty() {
             let r = Some(&self.remainder[..self.last]);
             let next = self.last + self.pattern_length;
             if next <= self.remainder.len() {
@@ -78,7 +78,7 @@ impl<'a, 'b> Iterator for RUMSliceEnumerateIter<'a, 'b> {
         self.last = buffer_find(self.remainder, self.pattern);
         self.cummulative += self.last;
 
-        if self.remainder.len() > 0 {
+        if !self.remainder.is_empty() {
             let r = Some((self.cummulative, &self.remainder[..self.last]));
             self.remainder = &self.remainder[self.last + self.pattern.len()..];
             r

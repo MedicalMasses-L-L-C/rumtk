@@ -19,8 +19,8 @@
  */
 use rumtk_core::base::{RUMResult, RUMVec};
 use rumtk_core::buffers::constants::*;
-use rumtk_core::buffers::*;
 use rumtk_core::buffers::new_random_string_set;
+use rumtk_core::buffers::*;
 use rumtk_core::pipelines::pipeline_types::RUMCommandLine;
 use rumtk_core::strings::{rumtk_format, string_format, RUMString};
 use rumtk_core::{rumtk_pipeline_patch_args, rumtk_pipeline_run_async};
@@ -106,7 +106,7 @@ pub fn generate_data(template: &str, buffer: &RUMVec<RUMString>, item_pattern: &
         ));
     }
 
-    let data = lines.join("\n");
+    let data = lines.join("\r");
 
     template.replace("{data}", data.as_str()).to_string()
 }

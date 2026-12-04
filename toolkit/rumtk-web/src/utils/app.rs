@@ -19,26 +19,55 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::components::form::Forms;
-use std::sync::Arc;
 pub use crate::css::DEFAULT_OUT_CSS_DIR;
 use crate::pages::UserPages;
-use crate::{rumtk_web_fetch, RUMString};
-pub use crate::utils::defaults::DEFAULT_LOCAL_LISTENING_ADDRESS;
+pub use crate::utils::defaults::{DEFAULT_LISTENING_PORT, DEFAULT_LOCAL_LISTENING_ADDRESS};
 use crate::utils::matcher::*;
 use crate::{rumtk_web_api_process, rumtk_web_get_config, SharedAppState};
-
+use crate::{rumtk_web_fetch, RUMString};
 use rumtk_core::base::RUMResult;
 use rumtk_core::types::RUMTcpListener;
+use std::future::Future;
 
 use crate::api::UserAPIEndpoints;
 use axum::routing::{get, post};
 use axum::Router;
+use rumtk_core::rumtk_spawn_task;
+use rumtk_core::strings::rumtk_format;
 use tower_http::compression::{CompressionLayer, DefaultPredicate};
 use tower_http::services::ServeDir;
 
 pub const DEFAULT_UPLOAD_LIMIT: usize = 10240;
 
-pub async fn run_app(ip: RUMString, state: SharedAppState, switches: SafeAppSwitches) -> RUMResult<()>
+async fn create_listener<F>(ctx: &AppContext<F>) -> RUMResult<RUMTcpListener>
+where
+    F: Future<Output = RUMResult<()>>,
+{
+    let mut ip = ctx.ip.clone().unwrap_or_else(|| {DEFAULT_LOCAL_LISTENING_ADDRESS.to_string()});
+
+    if ip.is_empty() {
+        ip = DEFAULT_LOCAL_LISTENING_ADDRESS.to_string();
+    }
+
+    let listening_ip = rumtk_format!(
+        "{}:{}",
+        ip,
+        ctx.port.clone().unwrap_or_else(|| {DEFAULT_LISTENING_PORT.parse().unwrap_or_default()})
+    );
+
+    println!("binding IP {}", listening_ip.as_str());
+    let listener = match RUMTcpListener::bind(listening_ip.as_str()).await {
+        Ok(listener) => listener,
+        Err(err) => return Err(rumtk_format!("There was an issue biding the listener. {}", err)),
+    };
+    println!("listening on {}", listener.local_addr().unwrap());
+
+    Ok(listener)
+}
+
+pub async fn run_app<F>(ctx: AppContext<F>) -> RUMResult<()>
+where
+    F: Future<Output = RUMResult<()>>,
 {
     let comression_layer: CompressionLayer = CompressionLayer::new()
         .br(true)
@@ -55,7 +84,7 @@ pub async fn run_app(ip: RUMString, state: SharedAppState, switches: SafeAppSwit
         /* Pages */
         .route("/", get(rumtk_web_fetch!(default_page_matcher)))
         .route("/{*page}", get(rumtk_web_fetch!(default_page_matcher)))
-        .layer(rumtk_web_get_config!(state).cors.clone().unwrap_or_default().build_cors_layer())
+        .layer(rumtk_web_get_config!(ctx.state).cors.clone().unwrap_or_default().build_cors_layer())
         /* Post Handling */
         .route("/api/", post(rumtk_web_api_process!(default_api_matcher)))
         //.layer(DefaultBodyLimit::max(args.upload_limit))
@@ -66,22 +95,37 @@ pub async fn run_app(ip: RUMString, state: SharedAppState, switches: SafeAppSwit
         //.layer(DefaultBodyLimit::max(args.upload_limit))
         /* Services */
         .nest_service("/static", ServeDir::new("static"))
-        .with_state(state)
+        .with_state(ctx.state.clone())
         .layer(comression_layer);
 
-    println!("binding IP {}", ip.as_str());
-    let listener = RUMTcpListener::bind(ip.as_str())
-        .await
-        .expect("There was an issue biding the listener.");
-    println!("listening on {}", listener.local_addr().unwrap());
+    match !ctx.switches.skip_serve {
+        true => {
+            let listener = create_listener(&ctx).await?;
+            // Begin the web app logic so we can serve the app.
+            let axum_app = async move || -> RUMResult<()> {
+                match axum::serve(listener, app).await
+                {
+                    Ok(()) => Ok(()),
+                    Err(e) => Err(rumtk_format!("There was an issue with the server: {}", e))
+                }
+            };
+            let axum_app_handle = rumtk_spawn_task!(axum_app());
+            // Run the custom logic if any. This is meant for processing CLI messages separately from the web app.
+            match ctx.logic {
+                Some(logic) => match logic.await {
+                    Ok(()) => (),
+                    Err(e) => return Err(rumtk_format!("There was an issue with the custom app logic: {}", e))
+                },
+                None => (),
+            };
 
-    if !switches.skip_serve {
-        axum::serve(listener, app)
-            .await
-            .expect("There was an issue with the server.");
+            match axum_app_handle.await {
+                Ok(r) => r,
+                Err(e) => Err(rumtk_format!("There was an issue running the server: {}", e))
+            }
+        },
+        false => Ok(()),
     }
-
-    Ok(())
 }
 
 ///
@@ -155,8 +199,6 @@ pub struct AppComponents<'a> {
     pub apis: Option<UserAPIEndpoints<'a>>,
 }
 
-pub type SafeAppComponents = Arc<AppComponents<'static>>;
-
 ///
 /// Struct for defining the global switches to drive the initialization of the web app. This struct
 /// works hand in hand with [AppComponents].
@@ -202,7 +244,73 @@ impl<const N: usize> From<[bool; N]> for AppSwitches {
     }
 }
 
-pub type SafeAppSwitches = Arc<AppSwitches>;
+///
+/// Struct encapsulating custom-made items to register with the framework.
+///
+///
+#[derive(Default, Debug, Clone)]
+pub struct AppContext<F: Future<Output = RUMResult<()>>> {
+    pub ip: Option<RUMString>,
+    pub port: Option<u16>,
+    pub logic: Option<F>,
+    pub components: AppComponents<'static>,
+    pub switches: AppSwitches,
+    pub state: SharedAppState,
+}
+
+impl<F> AppContext<F>
+where
+    F: Future<Output = RUMResult<()>>
+{
+    pub fn new() -> AppContext<F> {
+        AppContext {
+            ip: None,
+            port: None,
+            logic: None,
+            components: AppComponents::default(),
+            switches: AppSwitches::default(),
+            state: SharedAppState::default(),
+        }
+    }
+
+    pub fn init_ip(mut self, ip: RUMString) -> AppContext<F> {
+        if self.ip.is_none() {
+            self.ip = Some(ip);
+        }
+
+        self
+    }
+
+    pub fn init_port(mut self, port: u16) -> AppContext<F> {
+        if self.port.is_none() {
+            self.port = Some(port);
+        }
+        self
+    }
+
+    pub fn init_logic(mut self, logic: F) -> AppContext<F> {
+        if self.logic.is_none() {
+            self.logic = Some(logic);
+        }
+
+        self
+    }
+
+    pub fn init_components(mut self, components: AppComponents<'static>) -> AppContext<F> {
+        self.components = components;
+        self
+    }
+
+    pub fn init_switches(mut self, switches: AppSwitches) -> AppContext<F> {
+        self.switches = switches;
+        self
+    }
+
+    pub fn init_state(mut self, state: SharedAppState) -> AppContext<F> {
+        self.state = state;
+        self
+    }
+}
 
 ///
 /// Convenience macro for quickly building the [AppComponents] object. Feel free to pass an instance of
@@ -529,39 +637,35 @@ pub type SafeAppSwitches = Arc<AppSwitches>;
 macro_rules! rumtk_web_register_app_components {
     (  ) => {{
         use $crate::utils::app::AppComponents;
-        use std::sync::Arc;
 
-        Arc::new(AppComponents::default())
+        AppComponents::default()
     }};
     ( $pages:expr ) => {{
         use $crate::utils::app::AppComponents;
-        use std::sync::Arc;
 
-        Arc::new(AppComponents {
+        AppComponents {
             pages: Some($pages),
             forms: None,
             apis: None,
-        })
+        }
     }};
     ( $pages:expr, $forms:expr ) => {{
         use $crate::utils::app::AppComponents;
-        use std::sync::Arc;
 
-        Arc::new(AppComponents {
+        AppComponents {
             pages: Some($pages),
             forms: Some($forms),
             apis: None,
-        })
+        }
     }};
     ( $pages:expr, $forms:expr, $apis:expr ) => {{
         use $crate::utils::app::AppComponents;
-        use std::sync::Arc;
 
-        Arc::new(AppComponents {
+        AppComponents {
             pages: Some($pages),
             forms: Some($forms),
             apis: Some($apis),
-        })
+        }
     }};
 }
 
@@ -576,7 +680,8 @@ macro_rules! rumtk_web_register_app_components {
 ///
 /// let expected = AppSwitches {
 ///     skip_serve: true,
-///     skip_default_css: false
+///     skip_default_css: false,
+///     ..Default::default()
 /// };
 /// let switches = rumtk_web_register_app_switches!(true);
 ///
@@ -587,15 +692,99 @@ macro_rules! rumtk_web_register_app_components {
 macro_rules! rumtk_web_register_app_switches {
     (  ) => {{
         use $crate::utils::app::AppSwitches;
-        use std::sync::Arc;
 
-        Arc::new(AppSwitches::default())
+        AppSwitches::default()
     }};
     ( $($switch:expr),+ ) => {{
         use $crate::utils::app::AppSwitches;
-        use std::sync::Arc;
 
-        Arc::new(AppSwitches::from([$($switch),+]))
+        AppSwitches::from([$($switch),+])
+    }};
+}
+
+///
+/// Initializes a Context structure used for runtime configuration of the app in addition to the
+/// JSON configuration.
+///
+/// ## Usage Examples
+/// ```
+/// use rumtk_web::{rumtk_web_register_app_context, rumtk_web_register_app_switches};
+/// use rumtk_web::utils::app::{AppComponents, AppSwitches};
+///
+/// rumtk_web_register_app_context!();
+/// rumtk_web_register_app_context!(AppComponents::default());
+/// rumtk_web_register_app_context!(AppComponents::default(), AppSwitches::default());
+/// rumtk_web_register_app_context!(AppComponents::default(), AppSwitches::default(), 3001);
+/// rumtk_web_register_app_context!(AppComponents::default(), AppSwitches::default(), 3001, async || Ok(()));
+/// ```
+///
+/// ## Usage Signature
+/// Below are the supported macro signatures:
+///
+/// ```text
+///     - ()
+///     - ( app_components )
+///     - ( app_components, app_switches )
+///     - ( app_components, app_switches, port )
+///     - ( app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+/// ```
+///
+/// ## Note
+/// In some cases, this struct is used to override the typical behavior since the `ip`, `port`, and
+/// `logic` fields are initialized only once. Meaning, we can route the system to use specific ports
+/// during testing or statically in the program and follow the CLI arguments all other times.
+///
+#[macro_export]
+macro_rules! rumtk_web_register_app_context {
+    (  ) => {{
+        $crate::rumtk_web_register_app_context!($crate::utils::app::AppComponents::default())
+    }};
+    (
+        $app_components:expr
+    ) => {{
+        $crate::rumtk_web_register_app_context!(
+            $app_components,
+            $crate::rumtk_web_register_app_switches!(),
+            $crate::utils::app::DEFAULT_LISTENING_PORT.parse::<u16>().unwrap_or_default(),
+            async || -> rumtk_core::base::RUMResult<()> { Ok(()) }
+        )
+    }};
+    (
+        $app_components:expr,
+        $app_switches:expr $(,)?
+    ) => {{
+        $crate::rumtk_web_register_app_context!(
+            $app_components,
+            $app_switches,
+            $crate::utils::app::DEFAULT_LISTENING_PORT.parse::<u16>().unwrap_or_default(),
+            async || -> rumtk_core::base::RUMResult<()> { Ok(()) }
+        )
+    }};
+    (
+        $app_components:expr,
+        $app_switches:expr,
+        $port:expr
+    ) => {{
+        $crate::rumtk_web_register_app_context!(
+            $app_components,
+            $app_switches,
+            $port,
+            async || -> rumtk_core::base::RUMResult<()> { Ok(()) }
+        )
+    }};
+    (
+        $app_components:expr,
+        $app_switches:expr,
+        $port:expr,
+        $hook:expr
+    ) => {{
+        use $crate::utils::app::AppContext;
+
+        AppContext::new()
+            .init_components($app_components.clone())
+            .init_switches($app_switches.clone())
+            .init_port($port)
+            .init_logic($hook())
     }};
 }
 
@@ -634,7 +823,7 @@ macro_rules! rumtk_web_register_app_switches {
 ///     use rumtk_web::{SharedAppState, RenderedPageComponentsResult};
 ///     use rumtk_web::{APIPath, URLPath, URLParams, HTMLResult, RUMString, RouterForm, FormData, RUMWebData, AppConf};
 ///     use rumtk_web::components::portrait_card::portrait_card;
-///     use rumtk_web::components::spacer::spacer;
+///     use rumtk_web::components::layouts::spacer::vspacer;
 ///     use rumtk_web::components::text_card::text_card;
 ///     use rumtk_web::components::title::title;
 ///     use rumtk_web::ComponentResult;
@@ -662,8 +851,7 @@ macro_rules! rumtk_web_register_app_switches {
 ///         let portrait_card_params = rumtk_web_params_map!([("section", "company"), (PARAMS_TYPE, "personnel")]);
 ///         let portrait_card = portrait_card(&[], portrait_card_params.get_inner(), app_state.clone())?.to_string();
 ///
-///         let spacer_5_params = rumtk_web_params_map!([("size", "5")]);
-///         let spacer_5 = spacer(&[], spacer_5_params.get_inner(), app_state.clone())?.to_string();
+///         let spacer_5 = vspacer(5)?.to_string();
 ///     
 ///         Ok(vec![
 ///             text_card_story,
@@ -738,6 +926,31 @@ macro_rules! rumtk_web_register_app_switches {
 ///     );
 /// ```
 ///
+/// ### Example of Usage
+/// ```no_run
+/// use rumtk_web::{rumtk_web_run_app, rumtk_web_register_app_switches};
+/// use rumtk_web::utils::app::{AppComponents, AppSwitches};
+///
+/// //Requesting to immediately exit instead of indefinitely serving pages so this example can be used as a unit test.
+/// let skip_serve = true;
+/// let skip_default_css = false;
+/// let app_switches = rumtk_web_register_app_switches!(
+///     skip_serve, //Omit in production code. This is used so that this example can work as a unit test.
+///     skip_default_css //Omit in production code. This is used so that this example can work as a unit test.
+/// );
+///
+/// rumtk_web_run_app!();
+/// rumtk_web_run_app!([]);
+/// rumtk_web_run_app!([#[arg(long)] extra: bool]);
+/// rumtk_web_run_app!(AppComponents::default(), app_switches);
+/// rumtk_web_run_app!(AppComponents::default(), app_switches, 3001);
+/// rumtk_web_run_app!(AppComponents::default(), app_switches, 3001, async || Ok(()));
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default());
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches);
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches, 3001);
+/// rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches, 3001, async || Ok(()));
+/// ```
+///
 /// ## Signatures & Usages
 ///
 /// This is a complex macro that is trying to be backwards compatible with the old prescribed way
@@ -746,14 +959,18 @@ macro_rules! rumtk_web_register_app_switches {
 ///
 /// Below are the supported macro signatures:
 ///
+/// ```text
 ///     - ()
 ///     - ( pretty: bool )
 ///     - ( pretty: bool, app_components )
 ///     - ( pretty: bool, app_components, app_switches )
-///     - ( pretty: bool, app_components, app_switches, |_args: &RUMTKInterfaceArgs, _app_components: &$crate::utils::app::SafeAppComponents, _app_switches: &$crate::utils::app::SafeAppSwitches | -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+///     - ( pretty: bool, app_components, app_switches, port )
+///     - ( pretty: bool, app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
 ///     - ( app_components )
 ///     - ( app_components, app_switches )
-///     - ( app_components, app_switches, |_args: &RUMTKInterfaceArgs, _app_components: &$crate::utils::app::SafeAppComponents, _app_switches: &$crate::utils::app::SafeAppSwitches | -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+///     - ( app_components, app_switches, port )
+///     - ( app_components, app_switches, port, || -> rumtk_core::base::RUMResult<()> { Ok(()) } )
+/// ```
 ///
 #[macro_export]
 macro_rules! rumtk_web_run_app {
@@ -766,13 +983,29 @@ macro_rules! rumtk_web_run_app {
         ],
         $app_components:expr,
         $switches:expr,
+        $port:expr,
         $hook:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
             @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
-            $app_components,
-            $switches,
-            $hook
+            $crate::rumtk_web_register_app_context!($app_components, $switches, $port, $hook)
+        )
+    }};
+    (
+        [
+            $(
+                $(#[$field_meta:meta])*
+                $field_name:ident : $field_typ:ty
+            ),* $(,)?
+        ],
+        $app_components:expr,
+        $switches:expr,
+        $port:expr
+    ) => {{
+        use rumtk_core;
+        $crate::rumtk_web_run_app!(
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
+            $crate::rumtk_web_register_app_context!($app_components, $switches, $port)
         )
     }};
     (
@@ -785,15 +1018,10 @@ macro_rules! rumtk_web_run_app {
         $app_components:expr,
         $switches:expr $(,)?
     ) => {{
+        use rumtk_core;
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ),*],
-            $app_components,
-            $switches,
-            |
-                _args: &RUMTKInterfaceArgs,
-                _app_components: &$crate::utils::app::SafeAppComponents,
-                _app_switches: &$crate::utils::app::SafeAppSwitches
-            | -> rumtk_core::base::RUMResult<()> { Ok(()) }
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
+            $crate::rumtk_web_register_app_context!($app_components, $switches)
         )
     }};
     (
@@ -806,9 +1034,8 @@ macro_rules! rumtk_web_run_app {
         $app_components:expr $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ),*],
-            $app_components,
-            $crate::rumtk_web_register_app_switches!()
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
+            $crate::rumtk_web_register_app_context!($app_components)
         )
     }};
     (
@@ -820,37 +1047,54 @@ macro_rules! rumtk_web_run_app {
         ] $(,)?
     ) => {{
         $crate::rumtk_web_run_app!(
-            [$($(#[$field_meta])* $field_name : $field_typ),*],
-            $crate::rumtk_web_register_app_components!()
+            @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
+            $crate::rumtk_web_register_app_context!()
         )
     }};
-    (
-    ) => {{
+    ( ) => {{
         $crate::rumtk_web_run_app!([])
     }};
     (
         $app_components:expr,
         $switches:expr,
+        $port:expr,
         $hook:expr $(,)?
     ) => {{
-        $crate::rumtk_web_run_app!([], $app_components, $switches, $hook)
+        $crate::rumtk_web_run_app!(
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components, $switches, $port, $hook)
+        )
+    }};
+    (
+        $app_components:expr,
+        $switches:expr,
+        $port:expr $(,)?
+    ) => {{
+        $crate::rumtk_web_run_app!(
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components, $switches, $port)
+        )
     }};
     (
         $app_components:expr,
         $switches:expr $(,)?
     ) => {{
-        $crate::rumtk_web_run_app!([], $app_components, $switches)
+        $crate::rumtk_web_run_app!(
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components, $switches)
+        )
     }};
     (
         $app_components:expr $(,)?
     ) => {{
-        $crate::rumtk_web_run_app!([], $app_components)
+        $crate::rumtk_web_run_app!(
+            @collect [],
+            $crate::rumtk_web_register_app_context!($app_components)
+        )
     }};
     (
         @collect [$($cli_args:tt)*],
-        $app_components:expr,
-        $switches:expr,
-        $hook:expr $(,)?
+        $context:expr $(,)?
     ) => {{
         use rumtk_core::base::RUMResult;
         use rumtk_core::strings::RUMString;
@@ -863,16 +1107,17 @@ macro_rules! rumtk_web_run_app {
         use $crate::utils::app::{
             DEFAULT_OUT_CSS_DIR,
             DEFAULT_LOCAL_LISTENING_ADDRESS,
+            DEFAULT_LISTENING_PORT,
             DEFAULT_UPLOAD_LIMIT
         };
         use $crate::utils::app::{
-            SafeAppComponents,
-            SafeAppSwitches
+            AppComponents,
+            AppSwitches
         };
-        use $crate::utils::app::run_app;
-
-        let app_components: SafeAppComponents = $app_components.clone();
-        let switches: SafeAppSwitches = $switches.clone();
+        use $crate::utils::app::{
+            run_app
+        };
+        use clap;
 
         rumtk_cli_process!(
             @collect [$($cli_args)*]
@@ -909,15 +1154,15 @@ macro_rules! rumtk_web_run_app {
             #[arg(long, default_value = DEFAULT_OUT_CSS_DIR)]
             css_source_dir: RUMString,
             ///
-            /// Is the interface meant to be bound to the loopback address and remain hidden from the
-            /// outside world.
-            ///
-            /// It follows the format ```IPv4:port``` and it is a string.
-            ///
-            /// If a NIC IP is defined via `--ip`, that value will override this flag.
+            /// IP address to bind!
             ///
             #[arg(short, long, default_value = DEFAULT_LOCAL_LISTENING_ADDRESS)]
             ip: RUMString,
+            ///
+            /// Port to bind!
+            ///
+            #[arg(short, long, default_value = DEFAULT_LISTENING_PORT, value_parser = clap::value_parser!(u16).range(1024..=65535))]
+            port: u16,
             ///
             /// Specify the size limit for a file upload post request.
             ///
@@ -933,19 +1178,22 @@ macro_rules! rumtk_web_run_app {
             Direct(|args: &RUMTKInterfaceArgs| -> RUMResult<()> {
                 let state = rumtk_web_load_conf!(&*args);
 
-                rumtk_web_init_pages!(app_components.pages.clone());
-                rumtk_web_init_forms!(app_components.forms.clone(), state);
-                rumtk_web_init_api_endpoints!(app_components.apis.clone());
+                let context = $context
+                    .init_ip(args.ip.clone())
+                    .init_port(args.port.clone())
+                    .init_state(state);
+
+                rumtk_web_init_pages!(context.components.pages.clone());
+                rumtk_web_init_forms!(context.components.forms.clone(), context.state);
+                rumtk_web_init_api_endpoints!(context.components.apis.clone());
                 rumtk_web_compile_css_bundle!(
                     &args.css_source_dir,
-                    &args.skip_default_css | switches.skip_default_css
+                    &args.skip_default_css | context.switches.skip_default_css
                 );
 
                 rumtk_web_init_job_manager!(&args.threads);
 
-                ($hook)(args, &app_components, &switches)?;
-
-                let task = run_app(args.ip.clone(), state, switches.clone());
+                let task = run_app(context);
                 rumtk_resolve_task!(task)
             })
         );

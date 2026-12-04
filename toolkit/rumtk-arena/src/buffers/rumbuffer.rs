@@ -116,6 +116,12 @@ impl RUMBuffer {
     }
 
     #[inline]
+    pub fn into_raw_parts(mut self) -> (*mut u8, usize, usize) {
+        self.dealloc = false;
+        (self.as_mut_ptr(), self.len(), self.len())
+    }
+
+    #[inline]
     pub fn split_to(&mut self, offset: usize) -> Option<Self> {
         if offset <= self.size as usize {
             let ptr = self.as_ptr();
@@ -192,6 +198,18 @@ impl SizedRUMType for RUMBuffer {
     }
 }
 
+impl SizedRUMType for &RUMBuffer {
+    fn size(&self) -> usize {
+        self.size as usize
+    }
+}
+
+impl SizedRUMType for &&RUMBuffer {
+    fn size(&self) -> usize {
+        self.size as usize
+    }
+}
+
 impl AsRUMPtr for RUMBuffer {
     #[inline(always)]
     fn as_rum_ptr(&self) -> *const u8 {
@@ -203,7 +221,31 @@ impl AsRUMPtr for RUMBuffer {
     }
 }
 
+impl AsRUMPtr for &RUMBuffer {
+    #[inline(always)]
+    fn as_rum_ptr(&self) -> *const u8 {
+        self.data
+    }
+    #[inline(always)]
+    fn as_mut_rum_ptr(&mut self) -> *mut u8 {
+        self.data as *mut u8
+    }
+}
+
+impl AsRUMPtr for &&RUMBuffer {
+    #[inline(always)]
+    fn as_rum_ptr(&self) -> *const u8 {
+        self.data
+    }
+    #[inline(always)]
+    fn as_mut_rum_ptr(&mut self) -> *mut u8 {
+        self.data as *mut u8
+    }
+}
+
 impl AsRUMSlice for RUMBuffer {  }
+impl AsRUMSlice for &RUMBuffer {  }
+impl AsRUMSlice for &&RUMBuffer {  }
 
 impl AsRef<[u8]> for RUMBuffer {
     #[inline]

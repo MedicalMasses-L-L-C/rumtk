@@ -129,10 +129,9 @@ fn main() {
         local: bool,
         Direct(|args: &RUMTKInterfaceArgs| -> RUMResult<()> {
             let mllp_filter_policy = match args.filter_policy.as_str() {
-                "escape" => MLLP_FILTER_POLICY::ESCAPE_INPUT,
-                "filter" => MLLP_FILTER_POLICY::FILTER_INPUT,
-                "none" => MLLP_FILTER_POLICY::NONE,
-                _ => MLLP_FILTER_POLICY::ESCAPE_INPUT,
+                "escape" => MLLP_FILTER_POLICY::EscapeInput,
+                "none" => MLLP_FILTER_POLICY::None,
+                _ => MLLP_FILTER_POLICY::EscapeInput,
             };
 
             if args.outbound {

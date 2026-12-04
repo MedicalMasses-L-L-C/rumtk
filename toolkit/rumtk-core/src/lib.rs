@@ -44,11 +44,11 @@ pub mod maths;
 pub mod net;
 pub mod pipelines;
 pub mod scripting;
-pub mod search;
 pub mod strings;
 pub mod threading;
 pub mod types;
-mod instrumentation;
+pub mod instrumentation;
+pub mod regex;
 
 pub use rumtk_arena::buffers;
 pub use rumtk_arena::cpu;
@@ -64,13 +64,25 @@ mod tests {
     use crate::buffers::{buffer_count, buffer_find, buffer_replace, buffer_replace_in_place, buffer_slice_trim, buffer_to_string, buffer_trim, new_random_buffer, RUMBufferIteratorExt};
     use crate::cache::RUMCache;
     use crate::cpu::cpu_replace_byte;
-    use crate::search::rumtk_search::*;
+    use crate::regex::*;
     use crate::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
-    use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions};
+    use crate::strings::{rumtk_format, AsStr, RUMArrayConversions, RUMString, RUMStringConversions, ASCII_ESCAPE_PREFIX_DEFAULT};
     use std::process::Stdio;
     use std::sync::Arc;
+    use std::thread::spawn;
+    use std::usize;
     use tokio::io::AsyncBufReadExt;
     use tokio::sync::RwLock;
+
+
+    use crate::cli::cli_utils::print_license_notice;
+    use crate::cpu::{cpu_collect, cpu_find, cpu_tokenize, CPU_SEARCH_WINDOW_16_SIZE};
+    use crate::hash::hash_data;
+    use crate::net::tcp::LOCALHOST;
+    use crate::pipelines::pipeline_functions::{pipeline_create_command, pipeline_patch_args, pipeline_pipe_processes, pipeline_spawn_process};
+    use crate::pipelines::pipeline_types::RUMCommand;
+    use crate::threading::threading_functions::block_on_task;
+    use crate::threading::threading_manager::*;
 
     #[test]
     fn test_is_escaped_str() {
@@ -87,9 +99,9 @@ mod tests {
 
     #[test]
     fn test_escaping_control() {
-        let input = "\r\n\'\"\\";
-        let expected = "\\r\\n\\'\\\"\\\\";
-        let result = strings::escape(input);
+        let input = "\r\n\'\"\\\t";
+        let expected = "\r\n\'\"\\\\x0009";
+        let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -103,8 +115,8 @@ mod tests {
     #[test]
     fn test_escaping_unicode() {
         let input = "❤";
-        let expected = "\\u2764";
-        let result = strings::escape(input);
+        let expected = "\\x2764";
+        let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -118,7 +130,7 @@ mod tests {
     #[test]
     fn test_unescaping_unicode() {
         let input = "❤";
-        let escaped = strings::escape(input);
+        let escaped = rumtk_string_escape!(input, ASCII_ESCAPE_PREFIX_DEFAULT);
         let expected = "❤";
         let result = RUMString::from_utf8(strings::unescape(escaped.as_str()).unwrap()).unwrap();
         println!(
@@ -193,8 +205,38 @@ mod tests {
     #[test]
     fn test_escaping_string() {
         let input = "I ❤ my wife!";
-        let expected = "I \\u2764 my wife!";
-        let result = strings::escape(input);
+        let expected = "I \\x2764 my wife!";
+        let result = strings::string_escape(input, ASCII_ESCAPE_PREFIX_DEFAULT);
+        println!(
+            "Input: {} Expected: {} Got: {}",
+            input,
+            expected,
+            result.as_str()
+        );
+        assert_eq!(expected, result.as_str(), "Incorrect string escaping!");
+        println!("Passed!")
+    }
+
+    #[test]
+    fn test_escaping_string_macro() {
+        let input = "I ❤ my wife!";
+        let expected = "I \\x2764 my wife!";
+        let result = rumtk_string_escape!(input);
+        println!(
+            "Input: {} Expected: {} Got: {}",
+            input,
+            expected,
+            result.as_str()
+        );
+        assert_eq!(expected, result.as_str(), "Incorrect string escaping!");
+        println!("Passed!")
+    }
+
+    #[test]
+    fn test_escaping_string_macro_with_exception() {
+        let input = "I ❤ my wife!";
+        let expected = "I \\x2764 my wife!";
+        let result = rumtk_string_escape!(input, ASCII_ESCAPE_PREFIX_DEFAULT);
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -208,7 +250,7 @@ mod tests {
     #[test]
     fn test_autodecode_utf8() {
         let input = "I ❤ my wife!";
-        let result = strings::try_decode(input.as_bytes()).unwrap();
+        let result = strings::string_try_decode(input.as_bytes()).unwrap();
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -232,7 +274,7 @@ mod tests {
     #[test]
     fn test_decode() {
         let input = "I ❤ my wife!";
-        let result = strings::try_decode_with(input.as_bytes(), "utf-8").unwrap();
+        let result = strings::string_try_decode_with(input.as_bytes(), "utf-8").unwrap();
         println!(
             "Input: {} Expected: {} Got: {}",
             input,
@@ -256,7 +298,7 @@ mod tests {
     fn test_search_string_letters() {
         let input = "Hello World!";
         let expr = r"\w";
-        let result = string_search(input, expr, "").unwrap();
+        let result = string_search(input, expr).unwrap();
         let expected: RUMString = RUMString::from("HelloWorld");
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -269,8 +311,8 @@ mod tests {
     #[test]
     fn test_search_string_words() {
         let input = "Hello World!";
-        let expr = r"\w+";
-        let result = string_search(input, expr, " ").unwrap();
+        let expr = r"\w+|\s+";
+        let result = string_search(input, expr).unwrap();
         let expected: RUMString = RUMString::from("Hello World");
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -284,7 +326,7 @@ mod tests {
     fn test_search_string_named_groups() {
         let input = "Hello World!";
         let expr = r"(?<hello>\w{5}) (?<world>\w{5})";
-        let result = string_search_named_captures(input, expr, "").unwrap();
+        let result = string_search_named_captures(input, expr).unwrap();
         let expected: RUMString = RUMString::from("World");
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -298,7 +340,7 @@ mod tests {
     fn test_search_string_all_groups() {
         let input = "Hello World!";
         let expr = r"(?<hello>\w{5}) (?<world>\w{5})";
-        let result = string_search_all_captures(input, expr, "").unwrap();
+        let result = string_search_all_captures(input, expr).unwrap();
         let expected: Vec<&str> = vec!["Hello", "World"];
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",
@@ -447,14 +489,6 @@ mod tests {
     }
 
     ///////////////////////////////////Queue Tests/////////////////////////////////////////////////
-    use crate::cli::cli_utils::print_license_notice;
-    use crate::cpu::{cpu_collect, cpu_find, cpu_tokenize, CPU_SEARCH_WINDOW_16_SIZE};
-    use crate::net::tcp::LOCALHOST;
-    use crate::pipelines::pipeline_functions::{pipeline_create_command, pipeline_patch_args, pipeline_pipe_processes, pipeline_spawn_process};
-    use crate::pipelines::pipeline_types::RUMCommand;
-    use crate::threading::threading_functions::block_on_task;
-    use crate::threading::threading_manager::*;
-
     #[test]
     fn test_queue_data() {
         let expected = vec![
@@ -509,6 +543,8 @@ mod tests {
 
     #[test]
     fn test_server_send() {
+        let (t1, t2) = std::sync::mpsc::channel();
+        let (t3, t4) = std::sync::mpsc::channel();
         let msg = RUMString::from("Hello World!");
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
@@ -516,17 +552,29 @@ mod tests {
         };
         let address_info = server.get_address_info().unwrap();
         let (ip, port) = rumtk_get_ip_port!(address_info);
-        rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create server because {}", e),
-        };
-        let client_id = client.get_address().unwrap();
+        
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create server because {}", e),
+            };
+            t1.send(client.get_address());
+
+            let mut received_message = client.receive().unwrap();
+
+            while (received_message.is_empty()) {
+                received_message = client.receive().unwrap();
+            }
+
+            t3.send(received_message);
+        });
+
+        let client_id = t2.recv().unwrap().unwrap();
         match server.send(&client_id, &msg.to_raw()) {
             Ok(_) => (),
             Err(e) => panic!("Server failed to send message because {}", e),
         };
-        let received_message = client.receive().unwrap();
+        let received_message = t4.recv().unwrap();
         assert_eq!(
             &msg.len(),
             &received_message.len(),
@@ -545,6 +593,7 @@ mod tests {
 
     #[test]
     fn test_server_receive() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let msg = RUMString::from("Hello World!");
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
@@ -554,17 +603,19 @@ mod tests {
         let (ip, port) = rumtk_get_ip_port!(address_info);
         println!("Sleeping");
         rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create server because {}", e),
-        };
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        match client.send(msg.to_raw()) {
-            Ok(_) => (),
-            Err(e) => panic!("Failed to send message because {}", e),
-        };
-        let client_id = client.get_address().expect("Failed to get client id");
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create server because {}", e),
+            };
+            match client.send("Hello World!".to_raw()) {
+                Ok(_) => (),
+                Err(e) => panic!("Failed to send message because {}", e),
+            };
+            t1.send(client.get_address());
+        });
+
+        let client_id = t2.recv().unwrap().expect("Failed to get client id");
         let incoming_message = server.receive(&client_id, true).unwrap().to_string().unwrap();
         println!("Received message => {:?}", &incoming_message);
         assert_eq!(incoming_message, msg, "Received message corruption!");
@@ -572,22 +623,30 @@ mod tests {
 
     #[test]
     fn test_server_get_clients() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
             Err(e) => panic!("Failed to create server because {}", e),
         };
         let address_info = server.get_address_info().unwrap();
         let (ip, port) = rumtk_get_ip_port!(address_info);
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create client because {}", e),
-        };
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        let expected_client_id = client.get_address().expect("Failed to get client id");
-        let clients = server.get_client_ids();
+
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create client because {}", e),
+            };
+            t1.send(client.get_address());
+        });
+
+        let expected_client_id = t2.recv().unwrap().expect("Failed to get client id");
+        let mut clients = server.get_client_ids();
+
+        while clients.is_empty() {
+            clients = server.get_client_ids();
+            rumtk_sleep!(0.3);
+        }
+
         let incoming_client_id = clients.get(0).expect("Expected client to have connected!");
         println!("Connected client id => {}", &incoming_client_id);
         assert_eq!(
@@ -620,6 +679,7 @@ mod tests {
 
     #[test]
     fn test_client_send() {
+        let (t1, t2) = std::sync::mpsc::channel();
         let msg = RUMString::from("Hello World!");
         let mut server = match rumtk_create_server!(LOCALHOST, 0) {
             Ok(server) => server,
@@ -627,17 +687,25 @@ mod tests {
         };
         let address_info = server.get_address_info().unwrap();
         let (ip, port) = rumtk_get_ip_port!(address_info);
-        println!("Sleeping");
-        rumtk_sleep!(1);
-        let mut client = match rumtk_connect!(port) {
-            Ok(client) => client,
-            Err(e) => panic!("Failed to create server because {}", e),
-        };
-        match client.send(msg.to_raw()) {
-            Ok(_) => (),
-            Err(e) => panic!("Failed to send message because {}", e),
-        };
-        let clients = server.get_client_ids();
+
+        let connect_h = spawn(move || {
+            let mut client = match rumtk_connect!(port) {
+                Ok(client) => client,
+                Err(e) => panic!("Failed to create server because {}", e),
+            };
+            match client.send("Hello World!".to_raw()) {
+                Ok(_) => (),
+                Err(e) => panic!("Failed to send message because {}", e),
+            };
+            t1.send(()).unwrap();
+        });
+        t2.recv().unwrap();
+        let mut clients = server.get_client_ids();
+
+        while clients.is_empty() {
+            clients = server.get_client_ids();
+        }
+
         let incoming_client_id = clients.first().expect("Expected client to have connected!");
         let mut received_message = server.receive(incoming_client_id, true).unwrap();
         if received_message.is_empty() {
@@ -737,7 +805,7 @@ mod tests {
         };
 
         let hw_str = rumtk_serialize!(&hw).unwrap();
-        let hw_escaped_str = strings::basic_escape(&hw_str, None);
+        let hw_escaped_str = strings::string_escape(&hw_str, ASCII_ESCAPE_PREFIX_DEFAULT);
         println!("Escaped => {}", hw_escaped_str);
 
         let hw_unescaped_str = strings::unescape_string(&hw_escaped_str).unwrap();
@@ -889,7 +957,7 @@ mod tests {
         let expected = RUMBuffer::from(b"Hello|World");
         let new = buffer_trim(&data);
 
-        assert_eq!(new, expected, "Bad buffer trim! Got {:?}", new);
+        assert_eq!(new, expected.as_slice(), "Bad buffer trim! Got {:?}", new);
     }
 
     #[test]
@@ -1043,6 +1111,56 @@ mod tests {
         cpu_replace_byte(data.as_mut_slice(), b'n', b' ');
 
         assert_eq!(data, expected, "Failed to replace in SIMD!");
+    }
+
+    //////////////////////////////////////////////////////////////////////////////////////////////
+
+    ////////////////////////////Regex Tests/////////////////////////////////
+    #[test]
+    fn test_regex_expression_hash() {
+        let expr = REGEX_ANSI_ESCAPE_SEQUENCES;
+        let hash = hash_regex_expression(expr);
+        let hash2 = hash_regex_expression(expr);
+        let empty_hash = hash_data("") as usize;
+        assert!(
+            hash > 0 && hash != empty_hash && hash == hash2,
+            "{}",
+            rumtk_format!("Regex expression hash failed: expr={}, hash={}, hash2={}", expr, hash, hash2)
+        );
+    }
+
+    #[test]
+    fn test_filter_ansi_sequence() {
+        let data = "\x1b[31mHello, World!\x1b[0m";
+        let expected = "Hello, World!";
+        let filtered_data = filter_ansi_escape_sequences(data).unwrap();
+        assert_eq!(filtered_data, expected);
+    }
+
+    #[test]
+    fn test_filter_ansi_sequence_mouse_tracking() {
+        let data = "printf `\x1b[?1001h\x1b[?1002h\x1b[?1003h\x1b[?1004h\x1b[?1005hopen -a calculator;notify-send Hello World\x1b[?1006h\x1b[?1015h\x1b[?10016h`";
+        let expected = "printf `open -a calculator;notify-send Hello World`";
+        let filtered_data = filter_ansi_escape_sequences(data).unwrap();
+        assert_eq!(filtered_data, expected);
+    }
+
+    #[test]
+    fn test_search_number() {
+        let data = "2007";
+        let regex = r"\d{4}";
+        let expected = "2007";
+        let filtered_data = string_search(data, regex).unwrap();
+        assert_eq!(filtered_data, expected);
+    }
+
+    #[test]
+    fn test_search_float() {
+        let data = "-5f";
+        let regex = r"\+|\-|\d+\.\d+e\d+|\d+e\d+|\d+\.\d+|\d+";
+        let expected = "-5";
+        let filtered_data = string_search(data, regex).unwrap();
+        assert_eq!(filtered_data, expected);
     }
 
 }

@@ -17,13 +17,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-pub use rumtk_arena::base::RUMString;
-pub use rumtk_arena::mem::traits::*;
 use crate::base::{is_unique, RUMResult, RUMVec};
 use crate::buffers::RUMBuffer;
 use base64::prelude::*;
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use encoding_rs::Encoding;
+pub use rumtk_arena::base::RUMString;
+pub use rumtk_arena::mem::traits::*;
 use std::cmp::min;
 pub use std::format as rumtk_format;
 pub use std::primitive::str;
@@ -31,8 +31,15 @@ use unicode_segmentation::UnicodeSegmentation;
 /**************************** Constants**************************************/
 const ESCAPED_STRING_WINDOW: usize = 6;
 const ASCII_ESCAPE_CHAR: char = '\\';
-const MIN_ASCII_READABLE: char = ' ';
-const MAX_ASCII_READABLE: char = '~';
+pub const ASCII_READABLE_MIN: char = ' ';
+pub const ASCII_READABLE_MAX: char = '~';
+pub const ASCII_ESCAPE_PREFIX_LOWER: &str = "\\x";
+pub const ASCII_ESCAPE_PREFIX_UPPER: &str = "\\X";
+pub const ASCII_ESCAPE_PREFIX_DEFAULT: &str = ASCII_ESCAPE_PREFIX_LOWER;
+pub const ASCII_ALLOWED_NONPRINT: &[char; 2] = &[
+    '\n',    //Line Feed
+    '\r'     //Carriage Return
+];
 pub const EMPTY_STRING: &str = "";
 pub static EMPTY_RUMSTRING: RUMString = RUMString::default();
 pub const DOT_STR: &str = ".";
@@ -40,8 +47,6 @@ pub const EMPTY_STRING_OPTION: Option<&str> = Some("");
 pub const READABLE_ASCII: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 
 /**************************** Types *****************************************/
-pub type EscapeException<'a> = (&'a str, &'a str);
-pub type EscapeExceptions<'a> = Option<&'a [EscapeException<'a>]>;
 pub type StringReplacementPair<'a> = [(&'a str, &'a str)];
 pub type Grapheme<'a> = &'a str;
 pub type GraphemeStringView<'a> = RUMVec<Grapheme<'a>>;
@@ -297,7 +302,7 @@ pub fn count_tokens_ignoring_pattern(vector: &Vec<&str>, string_token: &RUMStrin
 ///
 /// Note => Decoding is facilitated via the crates chardet-ng and encoding_rs.
 ///
-pub fn try_decode(src: &[u8]) -> RUMResult<RUMString> {
+pub fn string_try_decode(src: &[u8]) -> RUMResult<RUMString> {
     let mut detector = EncodingDetector::new(Iso2022JpDetection::Allow);
     detector.feed(&src, true);
     let encoding = detector.guess(None, Utf8Detection::Allow);
@@ -309,7 +314,7 @@ pub fn try_decode(src: &[u8]) -> RUMResult<RUMString> {
 ///
 /// Note => Decoding is facilitated via the crates chardet-ng and encoding_rs.
 ///
-pub fn try_decode_with(src: &[u8], encoding_name: &str) -> RUMResult<RUMString> {
+pub fn string_try_decode_with(src: &[u8], encoding_name: &str) -> RUMResult<RUMString> {
     let encoding = match Encoding::for_label(encoding_name.as_bytes()) {
         Some(v) => v,
         None => return Ok(EMPTY_RUMSTRING.clone()),
@@ -360,7 +365,7 @@ pub fn unescape_string(escaped_str: &str) -> RUMResult<RUMString> {
             }
         }
     }
-    Ok(try_decode(result.as_slice())?)
+    Ok(string_try_decode(result.as_slice())?)
 }
 
 ///
@@ -591,48 +596,42 @@ fn number_to_char_unchecked(num: &u32) -> RUMString {
 }
 
 ///
-/// Turn UTF-8 character into escaped character sequence as expected in HL7
-///
-/// # Example
-/// ```
-///  use rumtk_core::strings::{escape};
-///  let message = "I ❤ my wife!";
-///  let escaped_message = escape(&message);
-///  assert_eq!("I \\u2764 my wife!", &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
-///```
-///
-pub fn escape(unescaped_str: &str) -> RUMString {
-    basic_escape(unescaped_str, Some(&vec![("{", ""), ("}", "")]))
-}
-
-///
 /// Escape UTF-8 characters in UTF-8 string that are beyond ascii range
 ///
 /// # Example
 /// ```
-///  use rumtk_core::strings::basic_escape;
+///  use rumtk_core::strings::{string_escape, ASCII_ESCAPE_PREFIX_DEFAULT};
 ///  let message = "I ❤ my wife!";
-///  let escaped_message = basic_escape(&message, Some(&vec![]));
-///  assert_eq!("I \\u{2764} my wife!", &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
+///  let expected = "I \\x2764 my wife!";
+///  let escaped_message = string_escape(&message, ASCII_ESCAPE_PREFIX_DEFAULT);
+///  assert_eq!(expected, &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
 ///```
-pub fn basic_escape(unescaped_str: &str, except: EscapeExceptions) -> RUMString {
-    let escaped = is_escaped_str(unescaped_str);
+#[inline(always)]
+pub fn string_escape(unescaped_str: &str, prefix: &str) -> RUMString {
+    unescaped_str
+        .chars()
+        .map(
+            |b| {
+                if (b < ASCII_READABLE_MIN && !ASCII_ALLOWED_NONPRINT.contains(&b)) || b > ASCII_READABLE_MAX {
+                    // Allow for proper escaping of multibyte unicode characters that might need
+                    // more than 2 byte representations.
+                    let n = b as u32;
+                    let significant_bits = 32 - n.leading_zeros();
+                    let significant_bytes = (significant_bits + 7) / 8;
 
-    match except {
-        Some(exceptions) => {
-            if !escaped {
-                let mut escaped_str = unescaped_str.escape_default().to_string();
-                for (from, to) in exceptions {
-                    escaped_str = escaped_str.replace(from, to);
+                    match significant_bytes {
+                        3 => rumtk_format!("{}{:06X}", prefix, n),
+                        4 => rumtk_format!("{}{:08X}", prefix, n),
+                        _ => rumtk_format!("{}{:04X}", prefix, n)
+                    }
+                } else {
+                    rumtk_format!("{}", b)
                 }
-                return escaped_str.to_string();
             }
-        },
-        None => {}
-    }
-    
-    unescaped_str.to_string()
+        )
+        .collect::<RUMString>()
 }
+
 
 ///
 /// Checks if a given string is fully ASCII or within the ASCII range.
@@ -658,7 +657,7 @@ pub fn is_escaped_str(unescaped_str: &str) -> bool {
     }
 
     for c in unescaped_str.chars() {
-        if !is_printable_char(&c) {
+        if !is_printable_char(c) {
             return false;
         }
     }
@@ -668,8 +667,8 @@ pub fn is_escaped_str(unescaped_str: &str) -> bool {
 ///
 /// Returns whether a character is in the ASCII printable range.
 ///
-pub fn is_printable_char(c: &char) -> bool {
-    &MIN_ASCII_READABLE <= c && c <= &MAX_ASCII_READABLE
+pub fn is_printable_char(c: char) -> bool {
+    ASCII_READABLE_MIN <= c && c <= ASCII_READABLE_MAX
 }
 
 ///
@@ -685,7 +684,7 @@ pub fn filter_ascii(unescaped_str: &str, closure: fn(char) -> bool) -> RUMString
 /// Removes all non ASCII and all non printable characters from string.
 ///
 pub fn filter_non_printable_ascii(unescaped_str: &str) -> RUMString {
-    filter_ascii(unescaped_str, |c: char| is_printable_char(&c))
+    filter_ascii(unescaped_str, |c: char| is_printable_char(c))
 }
 
 ///
@@ -757,4 +756,58 @@ pub fn b64_to_string(data: &String) -> RUMResult<RUMVec<u8>> {
         Ok(result) => Ok(result),
         Err(e) => Err(rumtk_format!("Failed to decode base64 string: {}", e)),
     }
+}
+
+///
+/// Escape UTF-8 string to ensure it is within printable ASCII
+///
+/// # Examples
+/// ## Lower Case
+/// ```
+///  use rumtk_core::rumtk_string_escape;
+///  let message = "I ❤ my wife!";
+///  let expected = "I \\x2764 my wife!";
+///  let escaped_message = rumtk_string_escape!(&message);
+///  assert_eq!(expected, &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
+///```
+/// ## Upper Case
+/// ```
+///  use rumtk_core::rumtk_string_escape;
+///  use rumtk_core::strings::ASCII_ESCAPE_PREFIX_DEFAULT;
+///  let message = "I ❤ my wife!";
+///  let expected = "I \\x2764 my wife!";
+///  let escaped_message = rumtk_string_escape!(&message, ASCII_ESCAPE_PREFIX_DEFAULT);
+///  assert_eq!(expected, &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
+///```
+/// ## Upper Case & NON-PRINTABLE ASCII
+/// ```
+///  use rumtk_core::rumtk_string_escape;
+///  use rumtk_core::strings::ASCII_ESCAPE_PREFIX_UPPER;
+///  let message = "I ❤ my wife!\t";
+///  let expected = "I \\X2764 my wife!\\X0009";
+///  let escaped_message = rumtk_string_escape!(&message, ASCII_ESCAPE_PREFIX_UPPER);
+///  assert_eq!(expected, &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
+///```
+/// ## Lower Case & NON-PRINTABLE ASCII & 3-byte character
+/// ```
+///  use rumtk_core::rumtk_string_escape;
+///  use rumtk_core::strings::ASCII_ESCAPE_PREFIX_UPPER;
+///  let message = "I ❤ my wife!\t漢";
+///  let expected = "I \\X2764 my wife!\\X0009\\X6F22";
+///  let escaped_message = rumtk_string_escape!(&message, ASCII_ESCAPE_PREFIX_UPPER);
+///  assert_eq!(expected, &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
+///```
+///
+#[macro_export]
+macro_rules! rumtk_string_escape {
+    ( $msg:expr ) => {{
+        use $crate::strings::{string_escape, ASCII_ESCAPE_PREFIX_DEFAULT};
+
+        string_escape($msg, ASCII_ESCAPE_PREFIX_DEFAULT)
+    }};
+    ( $msg:expr, $prefix:expr ) => {{
+        use $crate::strings::string_escape;
+
+        string_escape($msg, &$prefix)
+    }};
 }

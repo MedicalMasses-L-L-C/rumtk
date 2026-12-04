@@ -45,16 +45,62 @@ mod tests {
     use crate::defaults::{PARAMS_ID, PARAMS_TITLE};
     use crate::jobs::JobResult;
     use crate::testdata::data::{create_test_form, RAW_HTML_PREFORMATTED, TESTDATA_EXPECTED_FORMDATA, TESTDATA_EXPECTED_FORMDATA_EMPTY, TESTDATA_FORMDATA_EMPTY_REQUEST, TESTDATA_FORMDATA_EMPTY_REQUEST_WITH_BOUNDARIES, TESTDATA_FORMDATA_REQUEST, TRIMMED_HTML_PREFORMATTED, TRIMMED_HTML_RENDER_CSS, TRIMMED_HTML_TITLE_RENDER};
+    use crate::utils::app::{AppComponents, AppSwitches};
     use crate::{rumtk_web_get_job_manager, rumtk_web_init_job_manager, rumtk_web_params_map, rumtk_web_post_process, rumtk_web_register_app_components, rumtk_web_register_app_switches, rumtk_web_render, rumtk_web_render_component, rumtk_web_render_redirect, rumtk_web_run_app, rumtk_web_sync_get, rumtk_web_trim_rendered_html, sanitize_html, AppState, RUMWebData, RUMWebRedirect, RenderedPageComponentsResult, SharedAppState};
     use crate::{RUMWebResponse, RUMWebTemplate};
     use rand::random;
     use rumtk_core::buffers::buffer_to_str;
     use rumtk_core::strings::{rumtk_format, RUMString};
-    use rumtk_core::{rumtk_new_lock, rumtk_sleep};
     use std::thread::spawn;
 
 
     const EXPECTED_RESPONSE_SIZE: usize = 2012;
+
+    ///////////////////////////////////Main Macro///////////////////////////////////////////////
+    #[test]
+    #[allow(dead_code)]
+    fn components_only() {
+        //Requesting to immediately exit instead of indefinitely serving pages so this example can be used as a unit test.
+        let skip_serve = true;
+        let app_switches = rumtk_web_register_app_switches!(
+            skip_serve //Omit in production code. This is used so that this example can work as a unit test.
+        );
+
+        rumtk_web_run_app!(AppComponents::default(), app_switches);
+    }
+
+    #[test]
+    #[allow(dead_code)]
+    fn overloads() {
+        //Requesting to immediately exit instead of indefinitely serving pages so this example can be used as a unit test.
+        let skip_serve = true;
+        let skip_default_css = false;
+        let app_switches = rumtk_web_register_app_switches!(
+            skip_serve, //Omit in production code. This is used so that this example can work as a unit test.
+            skip_default_css //Omit in production code. This is used so that this example can work as a unit test.
+        );
+
+        rumtk_web_run_app!(AppComponents::default(), app_switches);
+        rumtk_web_run_app!(AppComponents::default(), app_switches, 3001);
+        rumtk_web_run_app!(AppComponents::default(), app_switches, 3001, async || Ok(()));
+        rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches);
+        rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches, 3001);
+        rumtk_web_run_app!([#[arg(long)] extra: bool], AppComponents::default(), app_switches, 3001, async || Ok(()));
+    }
+
+    #[test]
+    fn context_preserves_explicit_options() {
+        let switches = AppSwitches::from([true, true, true]);
+        let context = crate::rumtk_web_register_app_context!(
+        AppComponents::default(),
+        switches.clone(),
+        4321,
+        async || Ok(())
+    );
+        assert_eq!(context.port, Some(4321));
+        assert_eq!(context.switches, switches);
+        assert!(context.logic.is_some());
+    }
 
     ///////////////////////////////////FormData/////////////////////////////////////////////////
     #[test]
@@ -162,8 +208,7 @@ mod tests {
     fn test_job_run() {
         const HELLO_STR: &str = "Hello World";
 
-        let workers: usize = 5;
-        rumtk_web_init_job_manager!(&workers);
+        rumtk_web_init_job_manager!(&5);
 
         async fn basic_processor() -> JobResult {
             let result = RUMString::from(HELLO_STR);
@@ -171,14 +216,21 @@ mod tests {
             Ok(Some(rendered?))
         }
 
-        let app_state = rumtk_new_lock!(AppState::default());
         let mut params = RUMWebData::new();
-        let job_id = rumtk_web_get_job_manager!().unwrap().spawn_task(basic_processor()).unwrap();
+        let job_id = rumtk_web_get_job_manager!()
+            .expect("Job manager not initialized")
+            .spawn_task(basic_processor())
+            .expect("Failed to spawn job");
         params.insert(RUMString::from(PARAMS_ID), job_id.to_string());
 
-        let result = rumtk_web_get_job_manager!().unwrap().wait_on(&job_id).unwrap().unwrap().unwrap().unwrap();
-
-        rumtk_sleep!(1);
+        let result = rumtk_web_get_job_manager!()
+            .expect("Job manager not initialized")
+            .wait_on(&job_id)
+            .expect("Failed to wait on job")
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        
         let rendered = result.to_string();
 
         assert_eq!(&rendered, HELLO_STR, "Job returned the wrong result!");
@@ -187,6 +239,7 @@ mod tests {
     ///////////////////////////////////Endpoint Tests/////////////////////////////////////////////////
     #[test]
     fn test_run_app() {
+        let port = random::<u16>();
         pub fn index(app_state: SharedAppState) -> RenderedPageComponentsResult {
             let title_params = rumtk_web_params_map!([("title", "Hello World!")]);
             let title = title(&[], title_params.get_inner(), app_state.clone())?.to_string();
@@ -205,7 +258,8 @@ mod tests {
         );
         rumtk_web_run_app!(
             app_components,
-            app_switches
+            app_switches,
+            port
         );
     }
     #[test]
@@ -232,7 +286,7 @@ mod tests {
             rumtk_web_run_app!(
                 app_components,
                 app_switches,
-                Some(port)
+                port
             );
         });
         let (code, output) = rumtk_web_sync_get(&rumtk_format!("http://127.0.0.1:{port_copy}/")).unwrap();
@@ -265,7 +319,7 @@ mod tests {
             rumtk_web_run_app!(
                 app_components,
                 app_switches,
-                Some(port)
+                port
             );
         });
 
@@ -313,7 +367,7 @@ mod tests {
             rumtk_web_run_app!(
                 app_components,
                 app_switches,
-                Some(port)
+                port
             );
         });
 

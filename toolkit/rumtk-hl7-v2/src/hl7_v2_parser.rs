@@ -38,21 +38,21 @@ pub mod v2_parser {
     };
     pub use crate::hl7_v2_constants::{
         V2_DELETE_FIELD, V2_EMPTY_STRING, V2_MSHEADER_PATTERN, V2_SEGMENT_DESC, V2_SEGMENT_IDS,
-        V2_SEGMENT_TERMINATOR, V2_SEGMENT_TERMINATORS
+        V2_SEGMENT_TERMINATOR, V2_SEGMENT_TERMINATORS,
     };
     use crate::hl7_v2_constants::{V2_MSHEADER_ID, V2_SEGMENT_NAMES, V2_TOTAL_VALID_SEGMENTS};
     use pyo3::prelude::*;
     use rumtk_core::base::RUMResult;
     use rumtk_core::base::{clamp_index, RUMVec};
     use rumtk_core::buffers::*;
-    use rumtk_core::buffers::{buffer_contains, buffer_replace_in_place, buffer_to_str, buffer_trim, RUMBufferIteratorExt};
+    use rumtk_core::buffers::{buffer_contains, buffer_to_str, RUMBufferIteratorExt};
     use rumtk_core::cache::{new_cache, LazyRUMCache};
     use rumtk_core::cpu::cpu_unlikely_branch;
     use rumtk_core::serde::json::{RUMDeJson, RUMSerJson};
-    pub use rumtk_core::strings::{
-        rumtk_format, try_decode_with, unescape_string, AsStr, RUMString, RUMStringConversions,
-    };
     use rumtk_core::serde::{RUMJsonDeserializer, RUMJsonSerializer, RUMSerJsonSerializeSequence};
+    pub use rumtk_core::strings::{
+        rumtk_format, unescape_string, AsStr, RUMString, RUMStringConversions,
+    };
     use rumtk_core::strings::{string_to_buffer, AsString};
     use rumtk_core::{rumtk_cache_fetch, rumtk_mem_quick_array_init};
 
@@ -532,13 +532,11 @@ pub mod v2_parser {
         /// ```
         ///
         #[inline]
-        pub fn try_from_buffer(mut raw_msg: RUMBuffer) -> V2Result<Self> {
-            let sanitized = Self::sanitize(&mut raw_msg);
-            let parse_characters = V2ParserCharacters::from(&sanitized)?;
-            let sanitized_view = sanitized.freeze();
-            let segments = Self::extract_segments(sanitized_view, &parse_characters)?;
+        pub fn try_from_buffer(mut msg: RUMBuffer) -> V2Result<Self> {
+            let parse_characters = V2ParserCharacters::from(&msg)?;
+            let segments = Self::extract_segments(msg.freeze(), &parse_characters)?;
             let mut message = Self {
-                data: raw_msg,
+                data: msg,
                 sep: parse_characters.clone(),
                 sg: segments.into(),
             };
@@ -705,44 +703,6 @@ pub mod v2_parser {
         }
 
         ///
-        /// Sanitizes incoming raw HL7 V2 message. In particular, this method ensures that the message
-        /// only contains [V2_SEGMENT_TERMINATOR](V2_SEGMENT_TERMINATOR) as the newline terminator
-        /// instead of a mixture of `\r\r`, `\r\n`, and `\n`.
-        ///
-        /// ## Example
-        ///
-        /// ```
-        /// use rumtk_core::buffers::buffer_to_string;
-        /// use rumtk_core::buffers::*;
-        /// use rumtk_hl7_v2::hl7_v2_parser::v2_parser::V2Message;
-        ///
-        /// const RAW_MSG: &str = r"MSH|^~\\&#|NIST EHR^2.16.840.1.113883.3.72.5.22^ISO|NIST EHR Facility^2.16.840.1.113883.3.72.5.23^ISO|NIST Test Lab APP^2.16.840.1.113883.3.72.5.20^ISO|NIST Lab Facility^2.16.840.1.113883.3.72.5.21^ISO|20130211184101-0500||OML^O21^OML_O21|NIST-LOI_9.0_1.1-GU_PRU|T|2.5.1|||AL|AL|||||LOI_Common_Component^LOI BaseProfile^2.16.840.1.113883.9.66^ISO~LOI_GU_Component^LOI GU Profile^2.16.840.1.113883.9.78^ISO~LAB_PRU_Component^LOI PRU Profile^2.16.840.1.113883.9.82^ISO
-        /// PID|1||PATID14567^^^NIST MPI&2.16.840.1.113883.3.72.5.30.2&ISO^MR||Hernandez^Maria^^^^^L||19880906|F||2054-5^Black or   African American^HL70005|3248 E  FlorenceAve^^Huntington Park^CA^90255^^H||^^PH^^^323^5825421|||||||||H^Hispanic or Latino^HL70189
-        /// ORC|NW|ORD231-1^NIST EHR^2.16.840.1.113883.3.72.5.24^ISO|||||||20130116090021-0800|||134569827^Feller^Hans^^^^^^NPI&2.16.840.1.113883.4.6&ISO^L^^^NPI
-        /// OBR|1|ORD231-1^NIST EHR^2.16.840.1.113883.3.72.5.24^ISO||34555-3^Creatinine 24H renal clearance panel^LN^^^^^^CreatinineClearance|||201301151130-0800|201301160912-0800||||||||134569827^Feller^Hans^^^^^^NPI&2.16.840.1.113883.4.6&ISO^L^^^NPI
-        /// DG1|1||I10^Essential (primary) hypertension^I10C^^^^^^Hypertension, NOS|||F|||||||||2
-        /// DG1|2||O10.93^Unspecified pre-existing hypertension complicating the puerperium^I10C^^^^^^Pregnancy with chronic hypertension|||W|||||||||1
-        /// OBX|1|CWE|67471-3^Pregnancy status^LN^1903^Pregnancy status^99USL^2.44^^Isthe patient pregnant?||Y^Yes^HL70136^1^Yes, confirmed less than 12 weeks^99USL^2.5.1^^early pregnancy (pre 12 weeks)||||||O|||20130115|||||||||||||||SCI
-        /// OBX|2|NM|3167-4^Volume of   24   hour Urine^LN^1904^Urine Volume of 24 hour collection^99USL^2.44^^Urine Volume 24hour collection||1250|mL^milliliter^UCUM^ml^mililiter^L^1.7^^ml|||||O|||20130116|||||||||||||||SCI
-        /// OBX|3|NM|3141-9^Body weight Measured^LN^BWm^Body weight Measured^99USL^2.44^^patient weight measured in kg||59.5|kg^kilogram^UCUM|||||O|||20130116|||||||||||||||SCI
-        /// SPM|1|S-2312987-1&NIST EHR&2.16.840.1.113883.3.72.5.24&ISO||276833005^24 hour urine sample (specimen)^SCT^UR24H^24hr Urine^99USL^^^24 hour urine|||||||||||||201301151130-0800^201301160912-0800
-        /// SPM|2|S-2312987-2&NIST EHR&2.16.840.1.113883.3.72.5.24&ISO||119297000^Blood Specimen^SCT|||||||||||||201301160912-0800ORC|NW|ORD231-2^NIST EHR^2.16.840.1.113883.3.72.5.24^ISO|||||||20130115102146-0800|||134569827^Feller^Hans^^^^^^NPI&2.16.840.1.113883.4.6&ISO^L^^^NPI
-        /// OBR|2|ORD231-2^NIST EHR^2.16.840.1.113883.3.72.5.24^ISO||21482-5^Protein [Mass/volume] in 24 hour Urine^LN^^^^^^24 hour Urine Protein|||201301151130-0800|201301160912-0800||||||||134569827^Feller^Hans^^^^^^NPI&2.16.840.1.113883.4.6&ISO^L^^^NPI
-        /// DG1|1||I10^Essential (primary) hypertension^I10C^^^^^^Hypertension, NOS|||F|||||||||2";
-        ///
-        /// let mut data = RUMBuffer::from(RAW_MSG.as_bytes());
-        /// let sanitized = V2Message::sanitize(&mut data);
-        ///
-        /// assert_eq!(buffer_to_string(&sanitized).unwrap(), RAW_MSG.replace("\n", "\r"), "V2Message's sanitize method removed unintended contents instead of duplicated newlines. Size {} vs. {}", RAW_MSG.len(), sanitized.len());
-        /// ```
-        ///
-        #[inline(always)]
-        pub fn sanitize(raw_message: &mut [u8]) -> RUMBuffer {
-            buffer_replace_in_place(raw_message, &['\n'  as u8], &['\r' as u8]);
-            buffer_trim(raw_message)
-        }
-
-        ///
         ///
         #[inline(always)]
         pub fn extract_segments(
@@ -750,7 +710,7 @@ pub mod v2_parser {
             parser_chars: &V2ParserCharacters,
         ) -> V2Result<[Option<V2SegmentGroup>; V2_TOTAL_VALID_SEGMENTS as usize]> {
             debug_assert!(msg.is_view(), "Somewhere you forgot to call freeze() on RUMBuffer to generate a copy in View mode!");
-            let mut segments = rumtk_mem_quick_array_init!(Option<V2SegmentGroup>, V2_TOTAL_VALID_SEGMENTS as usize, None);
+            let mut segments: [Option<V2SegmentGroup>; V2_TOTAL_VALID_SEGMENTS as usize] = rumtk_mem_quick_array_init!(Option<V2SegmentGroup>, V2_TOTAL_VALID_SEGMENTS as usize, None);
 
             let mut splitter = msg.split_fast(parser_chars.segment_terminator);
             for segment in &mut splitter {

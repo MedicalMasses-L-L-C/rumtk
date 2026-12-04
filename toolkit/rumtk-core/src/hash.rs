@@ -19,12 +19,17 @@
  */
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-pub fn hash_data<T: Hash>(t: &T) -> u64 {
+#[inline]
+pub fn hash_data<T>(t: &T) -> u64
+where
+    T: Hash + ?Sized,
+{
     let mut s = DefaultHasher::new();
     t.hash(&mut s);
     s.finish()
 }
 
+#[inline]
 pub fn has_same_hash<T: Hash>(lhs: &T, rhs: &T) -> bool {
     let lhs_hash = hash_data(lhs);
     let rhs_hash = hash_data(rhs);
