@@ -24,11 +24,11 @@ This tool provides a way to filter (or sanitize) piped data in the form of a rum
 
 # Features
 
-- [ ] Sanitizer Utility
+- [x] Sanitizer Utility
     - [x] HTML Fragment Sanitization
-    - [ ] ASCII Escape Sequence Sanitization
-    - [ ] HL7 V2 Message Sanitization
-    - [ ] Tests
+    - [x] ASCII Escape Sequence Sanitization
+    - [x] HL7 V2 Message Sanitization
+    - [x] Tests
 
 # Contributing
 
