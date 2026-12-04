@@ -51,7 +51,7 @@ pub mod v2_parser {
     use rumtk_core::serde::json::{RUMDeJson, RUMSerJson};
     use rumtk_core::serde::{RUMJsonDeserializer, RUMJsonSerializer, RUMSerJsonSerializeSequence};
     pub use rumtk_core::strings::{
-        rumtk_format, try_decode_with, unescape_string, AsStr, RUMString, RUMStringConversions,
+        rumtk_format, unescape_string, AsStr, RUMString, RUMStringConversions,
     };
     use rumtk_core::strings::{string_to_buffer, AsString};
     use rumtk_core::{rumtk_cache_fetch, rumtk_mem_quick_array_init};
