@@ -36,6 +36,10 @@ pub const ASCII_READABLE_MAX: char = '~';
 pub const ASCII_ESCAPE_PREFIX_LOWER: &str = "\\x";
 pub const ASCII_ESCAPE_PREFIX_UPPER: &str = "\\X";
 pub const ASCII_ESCAPE_PREFIX_DEFAULT: &str = ASCII_ESCAPE_PREFIX_LOWER;
+pub const ASCII_ALLOWED_NONPRINT: &[char; 2] = &[
+    '\n',    //Line Feed
+    '\r'     //Carriage Return
+];
 pub const EMPTY_STRING: &str = "";
 pub static EMPTY_RUMSTRING: RUMString = RUMString::default();
 pub const DOT_STR: &str = ".";
@@ -608,7 +612,7 @@ pub fn string_escape(unescaped_str: &str, prefix: &str) -> RUMString {
         .chars()
         .map(
             |b| {
-                if b < ASCII_READABLE_MIN || b > ASCII_READABLE_MAX {
+                if (b < ASCII_READABLE_MIN && !ASCII_ALLOWED_NONPRINT.contains(&b)) || b > ASCII_READABLE_MAX {
                     // Allow for proper escaping of multibyte unicode characters that might need
                     // more than 2 byte representations.
                     let n = b as u32;
@@ -618,7 +622,7 @@ pub fn string_escape(unescaped_str: &str, prefix: &str) -> RUMString {
                     match significant_bytes {
                         3 => rumtk_format!("{}{:06X}", prefix, n),
                         4 => rumtk_format!("{}{:08X}", prefix, n),
-                        _ => rumtk_format!("{}{:02X}", prefix, n)
+                        _ => rumtk_format!("{}{:04X}", prefix, n)
                     }
                 } else {
                     rumtk_format!("{}", b)
@@ -789,7 +793,7 @@ pub fn b64_to_string(data: &String) -> RUMResult<RUMVec<u8>> {
 ///  use rumtk_core::rumtk_string_escape;
 ///  use rumtk_core::strings::ASCII_ESCAPE_PREFIX_UPPER;
 ///  let message = "I ❤ my wife!\t漢";
-///  let expected = "I \\X2764 my wife!\\X09\\X6F22";
+///  let expected = "I \\X2764 my wife!\\X0009\\X6F22";
 ///  let escaped_message = rumtk_string_escape!(&message, ASCII_ESCAPE_PREFIX_UPPER);
 ///  assert_eq!(expected, &escaped_message, "Did not get expected escaped string! Got {}!", &escaped_message);
 ///```

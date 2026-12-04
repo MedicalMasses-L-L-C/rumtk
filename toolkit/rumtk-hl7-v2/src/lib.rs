@@ -553,7 +553,7 @@ mod tests {
     #[test]
     fn test_handle_hl7_v2_search_pattern_parsing_full() {
         let pattern = "MSH(1)-1[5].4";
-        let groups = string_search_named_captures(pattern, REGEX_V2_SEARCH_DEFAULT, "1").unwrap();
+        let groups = string_search_named_captures(pattern, REGEX_V2_SEARCH_DEFAULT).unwrap();
         let expected = SearchGroups::from([
             (RUMString::from("segment_group"), RUMString::from("1")),
             (RUMString::from("sub_field"), RUMString::from("5")),
@@ -574,10 +574,8 @@ mod tests {
     #[test]
     fn test_handle_hl7_v2_search_pattern_parsing_simple() {
         let pattern = "MSH1.4";
-        let groups = string_search_named_captures(pattern, REGEX_V2_SEARCH_DEFAULT, "1").unwrap();
+        let groups = string_search_named_captures(pattern, REGEX_V2_SEARCH_DEFAULT).unwrap();
         let expected = SearchGroups::from([
-            (RUMString::from("segment_group"), RUMString::from("1")),
-            (RUMString::from("sub_field"), RUMString::from("1")),
             (RUMString::from("segment"), RUMString::from("MSH")),
             (RUMString::from("field"), RUMString::from("1")),
             (RUMString::from("component"), RUMString::from("4")),
@@ -823,7 +821,9 @@ mod tests {
     fn test_cast_component_to_datetime_base_example() {
         let location = "EVN2"; //EVN|A01|200708181123||\n\r; EVN2 => segment = EVN, field = 2
         let expected_component = "200708181123";
-        let message = rumtk_v2_parse_message!(DEFAULT_HL7_V2_MESSAGE).unwrap();
+        let sanitized_message = hl7_v2_sanitize(DEFAULT_HL7_V2_MESSAGE.as_bytes()).unwrap();
+        println!("sanitized_message: {:?}", buffer_to_str(&sanitized_message).unwrap());
+        let message = rumtk_v2_parse_message!(sanitized_message).unwrap();
         let component = rumtk_v2_find_component!(message, location).unwrap();
         assert_eq!(expected_component, component.as_str(), "We are not using the correct component for this test. Check that the original test message has not changed and update the location string appropriately!");
         let date = component.to_v2datetime().unwrap();
@@ -1786,6 +1786,15 @@ mod tests {
         println!("Parsed message in {} us", &time);
 
         //assert!(time <= 10000, "V2Message scanning took {} microseconds [> 10000 us]!", time);
+    }
+
+    ////////////////////////////Search Tests/////////////////////////////////
+
+    #[test]
+    fn test_search_segment() {
+        let input = "EVN2";
+        let groups = string_search_named_captures(&input, REGEX_V2_SEARCH_DEFAULT).unwrap();
+        assert_eq!(groups["segment"], "EVN");
     }
 
     ////////////////////////////Fuzzed Tests/////////////////////////////////

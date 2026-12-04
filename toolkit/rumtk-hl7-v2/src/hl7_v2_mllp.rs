@@ -983,6 +983,7 @@ pub mod mllp_v2_helpers {
 ///     use rumtk_core::base::RUMResult;
 ///     use rumtk_core::rumtk_sleep;
 ///     use rumtk_core::strings::{rumtk_format, RUMString};
+///     use rumtk_core::strings::RUMArrayConversions;
 ///     use rumtk_hl7_v2::hl7_v2_mllp::mllp_v2::{SafeAsyncMLLP, MLLP_FILTER_POLICY};
 ///     use rumtk_hl7_v2::{rumtk_v2_mllp_listen, rumtk_v2_mllp_connect, rumtk_v2_mllp_send, rumtk_v2_mllp_receive, rumtk_v2_mllp_get_client_ids, rumtk_v2_mllp_get_ip_port};
 ///
@@ -1006,7 +1007,7 @@ pub mod mllp_v2_helpers {
 ///
 ///     println!("{}", &client_id);
 ///     let messages = rumtk_v2_mllp_receive!(&safe_listener, &client_id).unwrap();
-///     let result = messages.first().unwrap();
+///     let result = messages.first().unwrap().to_string().unwrap();
 ///     println!("Send thread completed!");
 ///
 ///     assert_eq!(result.as_str(), expected_message, "Message received does not match the expected message. Got {}", &result);

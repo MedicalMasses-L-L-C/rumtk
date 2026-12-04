@@ -252,16 +252,17 @@ pub mod v2_base_types {
 
         fn from_v2_default(expr: &str) -> V2SearchIndex {
             let expr_groups: SearchGroups =
-                string_search_named_captures(expr, REGEX_V2_SEARCH_DEFAULT, "1").unwrap();
-            let _segment = expr_groups.get("segment").unwrap();
+                string_search_named_captures(expr, REGEX_V2_SEARCH_DEFAULT).unwrap();
+            let default_group = RUMString::from("1");
+            let _segment = expr_groups.get("segment").unwrap_or(&default_group);
             let _segment_group: u8 = expr_groups
                 .get("segment_group")
-                .unwrap()
+                .unwrap_or(&default_group)
                 .parse()
                 .unwrap_or(1);
-            let _field: i16 = expr_groups.get("field").unwrap().parse().unwrap_or(1);
-            let _sub_field: u8 = expr_groups.get("sub_field").unwrap().parse().unwrap_or(1);
-            let _component: i16 = expr_groups.get("component").unwrap().parse().unwrap_or(1);
+            let _field: i16 = expr_groups.get("field").unwrap_or(&default_group).parse().unwrap_or(1);
+            let _sub_field: u8 = expr_groups.get("sub_field").unwrap_or(&default_group).parse().unwrap_or(1);
+            let _component: i16 = expr_groups.get("component").unwrap_or(&default_group).parse().unwrap_or(1);
             V2SearchIndex::new(_segment, _segment_group, _field, _sub_field, _component)
         }
 

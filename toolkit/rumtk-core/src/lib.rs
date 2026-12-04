@@ -99,8 +99,8 @@ mod tests {
 
     #[test]
     fn test_escaping_control() {
-        let input = "\r\n\'\"\\";
-        let expected = "\\r\\n\\'\\\"\\\\";
+        let input = "\r\n\'\"\\\t";
+        let expected = "\r\n\'\"\\\\x0009";
         let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
@@ -115,7 +115,7 @@ mod tests {
     #[test]
     fn test_escaping_unicode() {
         let input = "❤";
-        let expected = "\\u{2764}";
+        let expected = "\\x2764";
         let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn test_escaping_string_macro() {
         let input = "I ❤ my wife!";
-        let expected = "I \\x{2764} my wife!";
+        let expected = "I \\x2764 my wife!";
         let result = rumtk_string_escape!(input);
         println!(
             "Input: {} Expected: {} Got: {}",
@@ -326,7 +326,7 @@ mod tests {
     fn test_search_string_named_groups() {
         let input = "Hello World!";
         let expr = r"(?<hello>\w{5}) (?<world>\w{5})";
-        let result = string_search_named_captures(input, expr, "").unwrap();
+        let result = string_search_named_captures(input, expr).unwrap();
         let expected: RUMString = RUMString::from("World");
         println!(
             "Input: {:?} Expected: {:?} Got: {:?}",

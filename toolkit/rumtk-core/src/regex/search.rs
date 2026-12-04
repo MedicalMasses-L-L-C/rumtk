@@ -38,7 +38,7 @@ use std::str::FromStr;
     ///
     /// This function returns an instance of SearchGroup which is the hash map.
     ///
-    pub fn string_search_named_captures(input: &str, expr: &str, default: &str) -> RUMResult<SearchGroups> {
+    pub fn string_search_named_captures(input: &str, expr: &str) -> RUMResult<SearchGroups> {
         let key = hash_regex_expression(expr);
         let re: RUMRegex = rumtk_cache_fetch!(get_regex_cache(), &key, || {compile_regex(expr)})?;
         let names: Vec<&str> = re
@@ -47,7 +47,7 @@ use std::str::FromStr;
             .map(|x| x.unwrap_or(""))
             .collect();
         let mut clean_names: Vec<&str> = Vec::with_capacity(names.len());
-        let mut groups = SearchGroups::with_capacity(DEFAULT_REGEX_CACHE_PAGE_SIZE);
+        let mut groups = SearchGroups::new();
 
         for name in &names {
             if !name.is_empty() {
@@ -61,7 +61,7 @@ use std::str::FromStr;
 
         for cap in re.captures_iter(input).map(|c| c) {
             for name in &clean_names {
-                let val = cap.name(name).map_or(default, |s| s.as_str());
+                let val = cap.name(name).map_or("", |s| s.as_str());
                 if !val.is_empty() {
                     groups.insert(RUMString::from(name.to_string()), RUMString::from(val));
                 }
