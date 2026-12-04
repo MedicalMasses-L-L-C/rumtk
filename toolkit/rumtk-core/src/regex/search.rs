@@ -59,13 +59,9 @@ use std::str::FromStr;
             return Ok(groups);
         }
 
-        for name in &clean_names {
-            groups.insert(RUMString::from(name.to_string()), RUMString::from(default));
-        }
-
         for cap in re.captures_iter(input).map(|c| c) {
             for name in &clean_names {
-                let val = cap.name(name).map_or("", |s| s.as_str());
+                let val = cap.name(name).map_or(default, |s| s.as_str());
                 if !val.is_empty() {
                     groups.insert(RUMString::from(name.to_string()), RUMString::from(val));
                 }
