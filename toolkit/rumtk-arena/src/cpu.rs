@@ -18,9 +18,9 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::base::RUMVec;
+use crate::rumtk_mem_quick_array_init;
 pub use branches::{likely as cpu_likely_branch, prefetch_read_data, unlikely as cpu_unlikely_branch};
 pub use std::simd::prelude::*;
-use crate::rumtk_mem_quick_array_init;
 
 pub const CPU_L1_PREFETCH: i32 = 0;
 pub const CPU_L2_PREFETCH: i32 = 1;
@@ -86,6 +86,12 @@ pub fn cpu_slice_to_simd_padded<const SLICE_SIZE: usize, const PAD: u8>(chunk: &
     u8xN::from_array(cpu_slice_to_array_padded::<SLICE_SIZE, 0>(chunk))
 }
 
+#[cfg(feature = "simd")]
+#[inline(always)]
+pub fn cpu_simd_splat<const SLICE_SIZE: usize>(byte: u8) -> u8xN<SLICE_SIZE> {
+    u8xN::splat(byte)
+}
+
 #[inline(always)]
 pub fn cpu_slice_splat<const SLICE_SIZE: usize>(input: &[u8]) -> [u8; SLICE_SIZE] {
     let mut result = [0u8; SLICE_SIZE];
@@ -118,6 +124,35 @@ pub fn cpu_simd_masks<const LANE_SIZE: usize>(pattern: &[u8]) -> RUMVec<u8xN<LAN
     }
 
     masks
+}
+
+////////////////////////////////////////SIMD COMP OPS//////////////////////////////////////////
+#[cfg(feature = "simd")]
+#[inline(always)]
+pub fn cpu_simd_less_than_index<const LANE_SIZE: usize>(item: &u8xN<LANE_SIZE>, byte: u8) -> Option<usize> {
+    let mask = cpu_simd_splat::<LANE_SIZE>(byte);
+    let result = item.simd_lt(mask);
+    
+    if result.any() {
+        let bitmap = result.to_bitmask();
+        return Some(bitmap.leading_zeros() as usize)
+    }
+    
+    None
+}
+
+#[cfg(feature = "simd")]
+#[inline(always)]
+pub fn cpu_simd_greater_than_index<const LANE_SIZE: usize>(item: &u8xN<LANE_SIZE>, byte: u8) -> Option<usize> {
+    let mask = cpu_simd_splat::<LANE_SIZE>(byte);
+    let result = item.simd_ge(mask);
+
+    if result.any() {
+        let bitmap = result.to_bitmask();
+        return Some(bitmap.leading_zeros() as usize)
+    }
+
+    None
 }
 
 ////////////////////////////////////////SEARCH FOR NEEDLE IN HAYSTACK///////////////////////////////
