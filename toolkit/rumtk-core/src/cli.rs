@@ -617,6 +617,7 @@ pub mod macros {
             @collect [$($cli_args:tt)*]
             Direct($logic:expr) $(,)?
         ) => {{
+            use $crate::dependencies::clap;
             use $crate::cli::cli_utils::run_direct;
             use $crate::types::RUMCLIParser;
 
@@ -633,6 +634,7 @@ pub mod macros {
             @collect [$($cli_args:tt)*]
             Message($logic:expr) $(,)?
         ) => {{
+            use $crate::dependencies::clap;
             use $crate::cli::cli_utils::{process_message_loop, process_message};
             use $crate::types::RUMCLIParser;
 

@@ -1096,6 +1096,7 @@ macro_rules! rumtk_web_run_app {
         @collect [$($cli_args:tt)*],
         $context:expr $(,)?
     ) => {{
+        use rumtk_core::dependencies::clap;
         use rumtk_core::base::RUMResult;
         use rumtk_core::strings::RUMString;
         use rumtk_core::{rumtk_cli_process, rumtk_resolve_task};
@@ -1117,7 +1118,6 @@ macro_rules! rumtk_web_run_app {
         use $crate::utils::app::{
             run_app
         };
-        use clap;
 
         rumtk_cli_process!(
             @collect [$($cli_args)*]
