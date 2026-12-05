@@ -32,7 +32,7 @@ static APP: LazyLock<JoinHandle<()>> = LazyLock::new(|| spawn(|| {
     rumtk_web_run_app!(
                 app_components,
                 app_switches,
-                PORT
+                *PORT
             );
 }));
 static mut APP_ID: Option<ThreadId> = None;
