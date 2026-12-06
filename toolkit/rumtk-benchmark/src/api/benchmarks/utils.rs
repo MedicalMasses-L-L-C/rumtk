@@ -17,16 +17,16 @@
  *     You should have received a copy of the GNU General Public License
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-use rumtk_core::base::{RUMResult, RUMVec};
-use rumtk_core::buffers::constants::*;
-use rumtk_core::buffers::new_random_string_set;
-use rumtk_core::buffers::*;
-use rumtk_core::pipelines::pipeline_types::RUMCommandLine;
-use rumtk_core::strings::{rumtk_format, string_format, RUMString};
-use rumtk_core::{rumtk_pipeline_patch_args, rumtk_pipeline_run_async};
+use rumtk_web::rumtk_core::base::{RUMResult, RUMVec};
+use rumtk_web::rumtk_core::buffers::constants::*;
+use rumtk_web::rumtk_core::buffers::new_random_string_set;
+use rumtk_web::rumtk_core::buffers::*;
+use rumtk_web::rumtk_core::pipelines::pipeline_types::RUMCommandLine;
+use rumtk_web::rumtk_core::strings::{rumtk_format, string_format, RUMString};
+use rumtk_web::rumtk_core::{rumtk_pipeline_patch_args, rumtk_pipeline_run_async};
 use rumtk_web::{rumtk_web_get_pipelines, SharedAppState, TextMap};
 
-use rumtk_core::dependencies::clap::builder::TypedValueParser;
+use rumtk_web::rumtk_core::dependencies::clap::builder::TypedValueParser;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use tempfile::{tempdir, NamedTempFile, TempDir};

@@ -17,12 +17,11 @@
  *     You should have received a copy of the GNU General Public License
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-use crate::utils::types::cpu_report::CPUBenchmarkReport;
-use rumtk_core::buffers::*;
-use rumtk_core::serde::{RUMDeJson, RUMSerJson};
-use rumtk_core::strings::RUMString;
+use rumtk_web::rumtk_core::buffers::*;
+use rumtk_web::rumtk_core::serde::{RUMDeJson, RUMSerJson};
+use rumtk_web::rumtk_core::strings::RUMString;
 use rumtk_web::RUMWebTemplate;
-use std::convert::{From, TryFrom};
+use std::convert::TryFrom;
 use std::fmt::Debug;
 
 mod meta;
@@ -30,8 +29,9 @@ mod basic_report;
 mod flamegraph;
 mod cpu_report;
 
-pub use basic_report::*;
-pub use flamegraph::*;
+use crate::utils::types::basic_report::BasicBenchmarkReport;
+use crate::utils::types::cpu_report::CPUBenchmarkReport;
+use crate::utils::types::flamegraph::FlamegraphBenchmarkVisualizer;
 pub use meta::*;
 
 type ReportRawResults<'a> = (MetaData, &'a RUMBuffer, &'a RUMBuffer, &'a RUMBuffer, &'a RUMBuffer, &'a RUMBuffer);

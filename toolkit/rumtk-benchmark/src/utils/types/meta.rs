@@ -18,11 +18,11 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::utils::types::RUMWebTemplate;
-use rumtk_core::base::RUMResult;
-use rumtk_core::buffers::buffer_to_string;
-use rumtk_core::buffers::*;
-use rumtk_core::serde::{RUMDeJson, RUMSerJson};
-use rumtk_core::strings::RUMString;
+use rumtk_web::rumtk_core::base::RUMResult;
+use rumtk_web::rumtk_core::buffers::buffer_to_string;
+use rumtk_web::rumtk_core::buffers::*;
+use rumtk_web::rumtk_core::serde::{RUMDeJson, RUMSerJson};
+use rumtk_web::rumtk_core::strings::RUMString;
 use std::convert::TryFrom;
 use std::fmt::Debug;
 

@@ -17,9 +17,9 @@
  *     You should have received a copy of the GNU General Public License
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-use rumtk_core::strings::RUMString;
 use rumtk_web::components::job_loader::{job_loader, JobLoader};
 use rumtk_web::defaults::{DEFAULT_TEXT_ITEM, PARAMS_CSS_CLASS};
+use rumtk_web::rumtk_core::strings::RUMString;
 use rumtk_web::{rumtk_web_get_text_item, ComponentResult};
 use rumtk_web::{RUMWebTemplate, SharedAppState, URLParams, URLPath};
 
