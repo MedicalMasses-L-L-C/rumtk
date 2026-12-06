@@ -20,7 +20,7 @@
  */
 use crate::defaults::DEFAULT_NO_TEXT;
 use crate::{rumtk_web_collect_page, rumtk_web_get_param, rumtk_web_render_contents, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe, SharedAppState, URLParams, URLPath};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate)]
 #[template(

@@ -32,6 +32,7 @@ pub mod utils;
 pub mod js;
 
 pub use app::*;
+pub use dependencies::*;
 pub use utils::*;
 
 ///
@@ -49,8 +50,8 @@ mod tests {
     use crate::{rumtk_web_get_job_manager, rumtk_web_init_job_manager, rumtk_web_params_map, rumtk_web_post_process, rumtk_web_register_app_components, rumtk_web_register_app_switches, rumtk_web_render, rumtk_web_render_component, rumtk_web_render_redirect, rumtk_web_run_app, rumtk_web_sync_get, rumtk_web_trim_rendered_html, sanitize_html, AppState, RUMWebData, RUMWebRedirect, RenderedPageComponentsResult, SharedAppState};
     use crate::{RUMWebResponse, RUMWebTemplate};
     use rand::random;
-    use rumtk_core::buffers::buffer_to_str;
-    use rumtk_core::strings::{rumtk_format, RUMString};
+    use crate::rumtk_core::buffers::buffer_to_str;
+    use crate::rumtk_core::strings::{rumtk_format, RUMString};
     use std::thread::spawn;
 
 

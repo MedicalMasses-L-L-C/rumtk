@@ -19,7 +19,7 @@
  */
 use crate::utils::types::RUMString;
 use crate::{ComponentResult, RUMWebTemplate};
-use rumtk_core::base::RUMVec;
+use crate::rumtk_core::base::RUMVec;
 
 #[derive(RUMWebTemplate, Debug, Clone)]
 #[template(

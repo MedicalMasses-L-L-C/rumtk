@@ -19,11 +19,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::components::sanitize::Sanitized;
-use rumtk_core::base::RUMResult;
-use rumtk_core::buffers::*;
-use rumtk_core::id::id_to_uuid;
-use rumtk_core::strings::rumtk_format;
-use rumtk_core::threading::threading_manager::{Task, TaskID, TaskManager};
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::buffers::*;
+use crate::rumtk_core::id::id_to_uuid;
+use crate::rumtk_core::strings::rumtk_format;
+use crate::rumtk_core::threading::threading_manager::{Task, TaskID, TaskManager};
 
 pub type JobID = TaskID;
 pub type JobBuffer = RUMBuffer;
@@ -92,8 +92,8 @@ macro_rules! rumtk_web_generate_job_id {
 ///
 /// ### Loader Render
 /// ```
-/// use rumtk_core::{rumtk_async_sleep, rumtk_new_lock};
-/// use rumtk_core::strings::{RUMString};
+/// use crate::rumtk_core::{rumtk_async_sleep, rumtk_new_lock};
+/// use crate::rumtk_core::strings::{RUMString};
 /// use rumtk_web::utils::testdata::data::{JOB_LOADER_TEST_PATTERN};
 /// use rumtk_web::defaults::{PARAMS_ID, PARAMS_CSS_CLASS, DEFAULT_TEXT_ITEM, DEFAULT_NO_TEXT};
 /// use rumtk_web::utils::jobs::{JobResult};
@@ -126,8 +126,8 @@ macro_rules! rumtk_web_generate_job_id {
 ///
 /// ### Component Render
 /// ```
-/// use rumtk_core::{rumtk_sleep, rumtk_new_lock};
-/// use rumtk_core::strings::{RUMString};
+/// use crate::rumtk_core::{rumtk_sleep, rumtk_new_lock};
+/// use crate::rumtk_core::strings::{RUMString};
 /// use rumtk_web::utils::testdata::data::{JOB_LOADER_TEST_PATTERN};
 /// use rumtk_web::defaults::{PARAMS_ID, PARAMS_CSS_CLASS, DEFAULT_TEXT_ITEM, DEFAULT_NO_TEXT};
 /// use rumtk_web::utils::jobs::{JobResult};
@@ -164,7 +164,7 @@ macro_rules! rumtk_web_generate_job_id {
 #[macro_export]
 macro_rules! rumtk_web_check_on_job {
     ( $job_id:expr, $state:expr ) => {{
-        use rumtk_core::id::id_to_uuid;
+        use crate::rumtk_core::id::id_to_uuid;
         use $crate::components::job_loader::job_loader;
         use $crate::defaults::{PARAMS_CSS_CLASS, PARAMS_ELEMENT, PARAMS_ID};
         use $crate::{rumtk_web_get_job_manager};

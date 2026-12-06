@@ -23,7 +23,7 @@ use super::captchas::gcaptcha::gcaptcha;
 use crate::components::form::form_node::{FormNode, ToFormNode};
 use crate::utils::types::SharedAppState;
 use crate::{rumtk_web_get_config, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe, DEFAULT_TEXTMAP};
-use rumtk_core::strings::{rumtk_format, RUMString};
+use crate::rumtk_core::strings::{rumtk_format, RUMString};
 use std::string::ToString;
 
 const DEFAULT_CAPTCHA: &str = "gcaptcha";

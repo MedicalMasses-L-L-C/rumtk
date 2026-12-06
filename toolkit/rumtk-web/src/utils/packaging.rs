@@ -20,8 +20,8 @@
  */
 
 use minifier::{css, html, js, json};
-use rumtk_core::base::RUMResult;
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::strings::RUMString;
 
 pub enum Asset<'a> {
     CSS(&'a str),

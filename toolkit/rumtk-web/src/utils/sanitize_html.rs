@@ -18,8 +18,8 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use ammonia::Builder;
-use rumtk_core::dependencies::maplit::{hashmap, hashset};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::dependencies::maplit::{hashmap, hashset};
+use crate::rumtk_core::strings::RUMString;
 use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 use std::iter::IntoIterator;

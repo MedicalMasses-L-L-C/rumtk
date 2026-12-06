@@ -25,15 +25,15 @@ pub use crate::utils::defaults::{DEFAULT_LISTENING_PORT, DEFAULT_LOCAL_LISTENING
 use crate::utils::matcher::*;
 use crate::{rumtk_web_api_process, rumtk_web_get_config, SharedAppState};
 use crate::{rumtk_web_fetch, RUMString};
-use rumtk_core::base::RUMResult;
-use rumtk_core::types::RUMTcpListener;
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::types::RUMTcpListener;
 use std::future::Future;
 
 use crate::api::UserAPIEndpoints;
 use axum::routing::{get, post};
 use axum::Router;
-use rumtk_core::rumtk_spawn_task;
-use rumtk_core::strings::rumtk_format;
+use crate::rumtk_core::rumtk_spawn_task;
+use crate::rumtk_core::strings::rumtk_format;
 use tower_http::compression::{CompressionLayer, DefaultPredicate};
 use tower_http::services::ServeDir;
 
@@ -356,7 +356,7 @@ where
 ///
 /// ### With Existing Page and Component and Form
 /// ```
-/// use rumtk_core::strings::RUMString;
+/// use crate::rumtk_core::strings::RUMString;
 /// use rumtk_web::{AppComponents, SharedAppState};
 /// use rumtk_web::pages::UserPages;
 /// use rumtk_web::components::form::{FormElementBuilder, FormElements, Forms};
@@ -475,8 +475,8 @@ where
 ///
 /// ### With Existing Page and Component and Form and API Endpoint
 /// ```
-/// use rumtk_core::{rumtk_pipeline_run_async, rumtk_pipeline_command};
-/// use rumtk_core::strings::{RUMString, RUMStringConversions, RUMArrayConversions};
+/// use crate::rumtk_core::{rumtk_pipeline_run_async, rumtk_pipeline_command};
+/// use crate::rumtk_core::strings::{RUMString, RUMStringConversions, RUMArrayConversions};
 /// use rumtk_web::{rumtk_web_params_map, rumtk_web_post_process_html, APIPath, AppComponents, FormData, HTMLResult, RUMWebData, RUMWebResponse, SharedAppState};
 /// use rumtk_web::{rumtk_web_get_job_manager, rumtk_web_render_component, rumtk_web_render_page_contents};
 /// use rumtk_web::api::UserAPIEndpoints;
@@ -817,7 +817,7 @@ macro_rules! rumtk_web_register_app_context {
 ///
 /// ### With Page and Component definition
 /// ```
-///     use rumtk_core::strings::{rumtk_format};
+///     use crate::rumtk_core::strings::{rumtk_format};
 ///     use rumtk_web::{rumtk_web_run_app, rumtk_web_register_app_components, rumtk_web_render_component, rumtk_web_render_template, rumtk_web_get_text_item, rumtk_web_register_app_switches, rumtk_web_get_config, rumtk_web_params_map};
 ///     use rumtk_web::components::form::{FormElementBuilder, props::InputProps, FormElements};
 ///     use rumtk_web::{SharedAppState, RenderedPageComponentsResult};

@@ -28,7 +28,7 @@ use crate::{rumtk_web_get_api_endpoint, rumtk_web_render_template, RUMWebData, R
 use axum::body::Body;
 use axum::http::Response;
 use axum::response::{Html, IntoResponse};
-use rumtk_core::strings::rumtk_format;
+use crate::rumtk_core::strings::rumtk_format;
 
 pub async fn default_robots_matcher(
     _path: Vec<RUMString>,

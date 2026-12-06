@@ -22,10 +22,10 @@ use crate::api::benchmarks::utils::generate_temp_dir;
 use crate::api::benchmarks::utils::run_perf_stat;
 use crate::components::benchmark_view::benchmark_view;
 use crate::utils::types::BenchmarkReport;
-use rumtk_core::strings::{rumtk_format, AsStr};
 use rumtk_web::components::sanitize::sanitized;
 use rumtk_web::defaults::PARAMS_ID;
 use rumtk_web::jobs::JobResult;
+use rumtk_web::rumtk_core::strings::{rumtk_format, AsStr};
 use rumtk_web::{rumtk_web_get_job_manager, rumtk_web_params_map, rumtk_web_render_page_contents};
 use rumtk_web::{APIPath, FormData, HTMLResult, RUMWebData, SharedAppState};
 

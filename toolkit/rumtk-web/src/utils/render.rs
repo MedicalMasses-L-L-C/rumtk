@@ -21,9 +21,9 @@
 use crate::types::HTMLResult;
 use crate::{RUMWebRedirect, RUMWebTemplate};
 use pulldown_cmark::Options;
-use rumtk_core::base::RUMResult;
-use rumtk_core::regex::string_replace_all_matches;
-use rumtk_core::strings::{
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::regex::string_replace_all_matches;
+use crate::rumtk_core::strings::{
     rumtk_format, AsStr, GraphemePatternPair, RUMString,
 };
 use std::sync::LazyLock;
@@ -215,7 +215,7 @@ pub fn rumtk_web_redirect(url: RUMWebRedirect) -> HTMLResult {
 macro_rules! rumtk_web_render_component {
     ( $component_fxn:expr ) => {{
         use $crate::render::rumtk_web_trim_rendered_html;
-        use rumtk_core::strings::{RUMString, RUMStringConversions};
+        use crate::rumtk_core::strings::{RUMString, RUMStringConversions};
         match $component_fxn() {
             Ok(x) => match rumtk_web_trim_rendered_html(x.to_string()) {
                 Ok(r) => r,
@@ -226,7 +226,7 @@ macro_rules! rumtk_web_render_component {
     }};
     ( $component_fxn:expr, $app_state:expr ) => {{
         use $crate::render::rumtk_web_trim_rendered_html;
-        use rumtk_core::strings::{RUMString, RUMStringConversions};
+        use crate::rumtk_core::strings::{RUMString, RUMStringConversions};
         match $component_fxn($app_state.clone()) {
             Ok(x) => match rumtk_web_trim_rendered_html(x.to_string()) {
                 Ok(r) => r,
@@ -284,13 +284,13 @@ macro_rules! rumtk_web_render_template {
 #[macro_export]
 macro_rules! rumtk_web_post_process_html {
     ( $html:expr ) => {{
-        use rumtk_core::strings::{RUMStringConversions};
+        use crate::rumtk_core::strings::{RUMStringConversions};
         use $crate::utils::{rumtk_web_post_process, RUMWebRedirect};
 
         rumtk_web_post_process($html.to_string(), RUMWebRedirect::None)
     }};
     ( $html:expr, $redirect_url:expr ) => {{
-        use rumtk_core::strings::{RUMStringConversions};
+        use crate::rumtk_core::strings::{RUMStringConversions};
         use $crate::utils::rumtk_web_post_process;
 
         rumtk_web_post_process($html.to_string(), $redirect_url)
@@ -302,7 +302,7 @@ macro_rules! rumtk_web_post_process_html {
 ///
 /// ## Example
 /// ```
-/// use rumtk_core::strings::RUMString;
+/// use crate::rumtk_core::strings::RUMString;
 /// use rumtk_web::defaults::{PARAMS_TYPE};
 /// use rumtk_web::pages::index::index;
 /// use rumtk_web::components::html::div;
@@ -384,7 +384,7 @@ macro_rules! rumtk_web_render_redirect {
 macro_rules! rumtk_web_render_markdown {
     ( $md:expr ) => {{
         use pulldown_cmark::{Options, Parser};
-        use rumtk_core::strings::RUMStringConversions;
+        use crate::rumtk_core::strings::RUMStringConversions;
         use $crate::utils::render::{MARKDOWN_OPTIONS};
 
         let input = String::from($md);

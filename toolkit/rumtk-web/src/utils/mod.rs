@@ -43,7 +43,7 @@ pub use sanitize_html::*;
 pub use types::*;
 
 
-pub use rumtk_core::strings::{RUMString, RUMStringConversions};
+pub use crate::rumtk_core::strings::{RUMString, RUMStringConversions};
 
 #[macro_export]
 macro_rules! rumtk_web_get_text_item {

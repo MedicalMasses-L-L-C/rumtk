@@ -19,7 +19,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::{RenderedPageComponentsResult, SharedAppState};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 const DEFAULT_INDEX_PAGE_HTML: &str = r"
         <h1>Hello World!</h1>
