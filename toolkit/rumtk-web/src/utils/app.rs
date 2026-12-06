@@ -1018,7 +1018,6 @@ macro_rules! rumtk_web_run_app {
         $app_components:expr,
         $switches:expr $(,)?
     ) => {{
-        use rumtk_core;
         $crate::rumtk_web_run_app!(
             @collect [$($(#[$field_meta])* $field_name : $field_typ,)*],
             $crate::rumtk_web_register_app_context!($app_components, $switches)
@@ -1096,6 +1095,7 @@ macro_rules! rumtk_web_run_app {
         @collect [$($cli_args:tt)*],
         $context:expr $(,)?
     ) => {{
+        use $crate::utils::dependencies::rumtk_core;
         use rumtk_core::dependencies::clap;
         use rumtk_core::base::RUMResult;
         use rumtk_core::strings::RUMString;

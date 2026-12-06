@@ -18,8 +18,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-pub use rumtk_core::strings::{RUMString, RUMStringConversions};
-
 pub mod app;
 pub mod conf;
 pub mod defaults;
@@ -35,13 +33,17 @@ pub mod conversions;
 pub mod client;
 pub mod sanitize_html;
 pub mod misc;
+mod dependencies;
 
-pub use defaults::*;
-pub use render::*;
-pub use types::*;
 pub use client::*;
-pub use sanitize_html::*;
+pub use defaults::*;
 pub use misc::*;
+pub use render::*;
+pub use sanitize_html::*;
+pub use types::*;
+
+
+pub use rumtk_core::strings::{RUMString, RUMStringConversions};
 
 #[macro_export]
 macro_rules! rumtk_web_get_text_item {
