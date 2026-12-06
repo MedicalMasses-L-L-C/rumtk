@@ -92,8 +92,8 @@ macro_rules! rumtk_web_generate_job_id {
 ///
 /// ### Loader Render
 /// ```
-/// use crate::rumtk_core::{rumtk_async_sleep, rumtk_new_lock};
-/// use crate::rumtk_core::strings::{RUMString};
+/// use rumtk_web::rumtk_core::{rumtk_async_sleep, rumtk_new_lock};
+/// use rumtk_web::rumtk_core::strings::{RUMString};
 /// use rumtk_web::utils::testdata::data::{JOB_LOADER_TEST_PATTERN};
 /// use rumtk_web::defaults::{PARAMS_ID, PARAMS_CSS_CLASS, DEFAULT_TEXT_ITEM, DEFAULT_NO_TEXT};
 /// use rumtk_web::utils::jobs::{JobResult};
@@ -126,8 +126,8 @@ macro_rules! rumtk_web_generate_job_id {
 ///
 /// ### Component Render
 /// ```
-/// use crate::rumtk_core::{rumtk_sleep, rumtk_new_lock};
-/// use crate::rumtk_core::strings::{RUMString};
+/// use rumtk_web::rumtk_core::{rumtk_sleep, rumtk_new_lock};
+/// use rumtk_web::rumtk_core::strings::{RUMString};
 /// use rumtk_web::utils::testdata::data::{JOB_LOADER_TEST_PATTERN};
 /// use rumtk_web::defaults::{PARAMS_ID, PARAMS_CSS_CLASS, DEFAULT_TEXT_ITEM, DEFAULT_NO_TEXT};
 /// use rumtk_web::utils::jobs::{JobResult};
