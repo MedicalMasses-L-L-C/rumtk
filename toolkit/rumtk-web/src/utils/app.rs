@@ -1096,10 +1096,10 @@ macro_rules! rumtk_web_run_app {
         $context:expr $(,)?
     ) => {{
         use $crate::utils::dependencies::rumtk_core;
-        use rumtk_core::dependencies::clap;
-        use rumtk_core::base::RUMResult;
-        use rumtk_core::strings::RUMString;
-        use rumtk_core::{rumtk_cli_process, rumtk_resolve_task};
+        use $crate::utils::dependencies::rumtk_core::dependencies::clap;
+        use $crate::utils::dependencies::rumtk_core::base::RUMResult;
+        use $crate::utils::dependencies::rumtk_core::strings::RUMString;
+        use $crate::utils::dependencies::rumtk_core::{rumtk_cli_process, rumtk_resolve_task};
         use $crate::{
             rumtk_web_load_conf, rumtk_web_init_pages, rumtk_web_init_forms,
             rumtk_web_init_api_endpoints, rumtk_web_compile_css_bundle,

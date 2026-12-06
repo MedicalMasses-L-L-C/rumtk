@@ -33,7 +33,7 @@ pub mod conversions;
 pub mod client;
 pub mod sanitize_html;
 pub mod misc;
-mod dependencies;
+pub mod dependencies;
 
 pub use client::*;
 pub use defaults::*;
