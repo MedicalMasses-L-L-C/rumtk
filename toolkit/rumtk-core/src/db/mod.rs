@@ -26,7 +26,7 @@ use rumtk_arena::base::RUMResult;
 use crate::strings::rumtk_format;
 
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SQLQueryType<T> {
     Select(T),
     Update(T),
@@ -205,9 +205,9 @@ macro_rules! rumtk_sql_connect {
         rumtk_sql_connect!(&opts)
     }};
     ( $opts:expr ) => {{
-        use $crate::{rumtk_sql_connect_async, rumtk_resolve_task};
+        use $crate::{rumtk_sql_connect, rumtk_resolve_task};
 
-        rumtk_resolve_task!(rumtk_sql_connect_async!(&$opts))
+        rumtk_resolve_task!(rumtk_sql_connect!($opts))
     }};
 }
 
@@ -231,16 +231,18 @@ macro_rules! rumtk_sql_connect {
 /// ## Examples
 /// ### Create Table
 /// ```
-/// use rumtk_core::{rumtk_sql_prepare_connection, rumtk_sql_connect_async, rumtk_sql_query_async, rumtk_resolve_task};
+/// use rumtk_core::{rumtk_sql_prepare_connection, rumtk_sql_connect_async, rumtk_sql_query_async, rumtk_resolve_task, rumtk_init_threads};
 ///
 /// let result = rumtk_resolve_task!(
 ///     async move {
 ///         let options = rumtk_sql_prepare_connection!();
-///         let connection = rumtk_sql_connect_async(&options);
+///         let connection = rumtk_sql_connect_async!(&options).unwrap();
 ///         rumtk_sql_query_async!(
 ///             &connection,
-///             "CREATE TABLE IF NOT EXISTS test (id INTEGER PRIMARY KEY, name TEXT);"
-///         )
+///             Update("CREATE TABLE IF NOT EXISTS test (id INTEGER PRIMARY KEY, name TEXT);")
+///         );
+///
+///         return true;
 ///     }
 /// );
 ///
@@ -249,41 +251,51 @@ macro_rules! rumtk_sql_connect {
 ///
 #[macro_export]
 macro_rules! rumtk_sql_query_async {
-    ( $connection:expr, $query:expr ) => {{
-        rumtk_sql_query_async!($connection, $query)
-    }};
     (
         $connection:expr,
-        $query:expr,
-        $($args:tt)*
-    ) => {{
-        rumtk_sql_query_async!($connection, Select($query), $($args)*)
-    }};
-    (
-        $connection:expr,
-        Select($query:expr),
-        $($args:tt)*
+        Select($query:expr)
+        $(, $args:expr)* $(,)?
     ) => {{
         use $crate::dependencies::sqlx;
+        use $crate::db::SQLPool;
 
-        sqlx::query_as($query)
-        $(
-            .bind($tokens);
-        )*
-            .fetch($connection).await
+        match $connection {
+            SQLPool::SQLite(pool) => sqlx::query_as($query)
+            $(
+                .bind($args)
+            )*
+                .fetch_all(pool)
+                .await
+                .map_err(|e| e.to_string()),
+            _ => Err(String::from("Unsupported database type for query!")),
+        }
     }};
     (
         $connection:expr,
-        Update($query:expr),
-        $($args:tt)*
+        Update($query:expr)
+        $(, $args:expr)* $(,)?
     ) => {{
         use $crate::dependencies::sqlx;
+        use $crate::db::SQLPool;
 
-        sqlx::query_as($query)
-        $(
-            .bind($tokens);
-        )*
-            .execute($connection).await
+        match $connection {
+            SQLPool::SQLite(pool) => sqlx::query($query)
+            $(
+                .bind($args)
+            )*
+                .execute(pool)
+                .await
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
+            _ => Err(String::from("Unsupported database type for query!")),
+        }
+    }};
+    (
+        $connection:expr,
+        $query:expr
+        $(, $args:expr)* $(,)?
+    ) => {{
+        $crate::rumtk_sql_query_async!($connection, Select($query) $(, $args)*)
     }};
 }
 
@@ -292,32 +304,29 @@ macro_rules! rumtk_sql_query_async {
 ///
 #[macro_export]
 macro_rules! rumtk_sql_query {
-    ( $connection:expr, $query:expr ) => {{
-        rumtk_sql_query!($connection, $query)
-    }};
     (
         $connection:expr,
-        $query:expr,
-        $($args:tt)*
-    ) => {{
-        rumtk_sql_query!($connection, Select($query), $($args)*)
-    }};
-    (
-        $connection:expr,
-        Select($query:expr),
-        $($args:tt)*
+        Select($query:expr)
+        $(, $args:expr)* $(,)?
     ) => {{
         use $crate::rumtk_resolve_task;
 
-        rumtk_resolve_task!(rumtk_sql_query_async!($connection, Select($query), $($args)*))
+        rumtk_resolve_task!($crate::rumtk_sql_query_async!($connection, Select($query) $(, $args)*))
     }};
     (
         $connection:expr,
-        Update($query:expr),
-        $($args:tt)*
+        Update($query:expr)
+        $(, $args:expr)* $(,)?
     ) => {{
         use $crate::rumtk_resolve_task;
 
-        rumtk_resolve_task!(rumtk_sql_query_async!($connection, Update($query), $($args)*))
+        rumtk_resolve_task!($crate::rumtk_sql_query_async!($connection, Update($query) $(, $args)*))
+    }};
+    (
+        $connection:expr,
+        $query:expr
+        $(, $args:expr)* $(,)?
+    ) => {{
+        $crate::rumtk_sql_query!($connection, Select($query) $(, $args)*)
     }};
 }
