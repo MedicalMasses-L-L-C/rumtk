@@ -303,7 +303,44 @@ macro_rules! rumtk_sql_query_async {
 }
 
 ///
+/// This is a wrapper macro around [rumtk_sql_query_async!](rumtk_sql_query_async).
+/// 
+/// Given a connection of type [Pool<T>](crate::db::Pool) and a query of type [str], execute the query.
 ///
+/// There are 3 modes of execution:
+/// - You can send the query with => `rumtk_sql_query_async!(connection, query)`
+/// - You can send the query with => `rumtk_sql_query_async!(connection, Select(query))`
+/// - You can send the query with => `rumtk_sql_query_async!(connection, Update(query))`
+///
+/// The latter two modes use [SQLQueryType](SQLQueryType) to route which `sqlx` function to use.
+/// See the documentation on [fetch](sqlx::fetch) and [execute](sqlx::execute).
+/// The first option reroutes the query to use [SQLQueryType::Select](SQLQueryType::Select) which invokes
+/// [fetch](sqlx::fetch) under the hood.
+///
+/// We query using [query_as](sqlx::query_as) to enable auto conversion into Rust types that you can use
+/// immediately. This decision is enforced to ensure safety. For custom types, implement [FromRow](sqlx::FromRow)
+/// trait to enable this conversion and validation feature.
+///
+/// ## Examples
+/// ### Create Table
+/// ```
+/// use rumtk_core::{rumtk_sql_prepare_connection, rumtk_sql_connect_async, rumtk_sql_query_async, rumtk_resolve_task, rumtk_init_threads};
+///
+/// let result = rumtk_resolve_task!(
+///     async move {
+///         let options = rumtk_sql_prepare_connection!();
+///         let connection = rumtk_sql_connect_async!(&options).unwrap();
+///         rumtk_sql_query_async!(
+///             &connection,
+///             Update("CREATE TABLE IF NOT EXISTS test (id INTEGER PRIMARY KEY, name TEXT);")
+///         );
+///
+///         return true;
+///     }
+/// );
+///
+/// assert!(result, "Failed to create table!");
+/// ```
 ///
 #[macro_export]
 macro_rules! rumtk_sql_query {
