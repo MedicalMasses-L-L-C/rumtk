@@ -418,7 +418,7 @@ pub type RouterAppState = State<SharedAppState>;
 /// use rumtk_web::rumtk_core::rumtk_new_lock;
 /// use rumtk_web::{rumtk_web_save_conf, rumtk_web_load_conf, rumtk_web_get_config};
 /// use rumtk_web::{AppConf};
-/// use crate::rumtk_core::strings::RUMString;
+/// use rumtk_web::rumtk_core::strings::RUMString;
 ///
 /// #[derive(Default)]
 /// struct Args {

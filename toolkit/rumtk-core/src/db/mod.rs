@@ -24,6 +24,7 @@ pub mod helpers;
 
 pub use connection::{SQLConnectionOptions, SQLConnectionType, DEFAULT_WORKER_COUNT};
 pub use helpers::*;
+pub use types::*;
 
 ///
 /// Prepares the connection options for a SQL database connection.
@@ -304,7 +305,7 @@ macro_rules! rumtk_sql_query_async {
 
 ///
 /// This is a wrapper macro around [rumtk_sql_query_async!](rumtk_sql_query_async).
-/// 
+///
 /// Given a connection of type [Pool<T>](crate::db::Pool) and a query of type [str], execute the query.
 ///
 /// There are 3 modes of execution:
