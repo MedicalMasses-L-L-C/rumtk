@@ -34,6 +34,7 @@ pub mod client;
 pub mod sanitize_html;
 pub mod misc;
 pub mod dependencies;
+pub mod session;
 
 pub use client::*;
 pub use defaults::*;
