@@ -30,7 +30,7 @@ pub const DEFAULT_WORKER_COUNT: NonZeroU32 = NonZeroU32::new(1).unwrap(); ///< N
 ///
 /// TODO: Add support for PostgresSQL and MySQL connections.
 ///
-#[derive(Default, Debug, Clone, RUMSerJson, RUMDeJson)]
+#[derive(Default, Debug, Clone, RUMSerJson, RUMDeJson, PartialEq)]
 pub enum SQLConnectionType {
     #[default]
     SQLite,
@@ -42,7 +42,7 @@ pub enum SQLConnectionType {
 /// Connection options struct to hold the connection type, connection string, and options for the SQL connection.
 /// We can then generate the correct URI for the SQL connection to configure the SQL driver.
 ///
-#[derive(Default, Debug, Clone, RUMSerJson, RUMDeJson)]
+#[derive(Debug, Clone, RUMSerJson, RUMDeJson, PartialEq)]
 pub struct SQLConnectionOptions {
     pub connection_type: SQLConnectionType,
     pub connection: Option<RUMString>,
@@ -65,10 +65,6 @@ impl SQLConnectionOptions {
             options,
             workers
         }
-    }
-
-    pub fn default() -> Self {
-        Self::new(SQLConnectionType::SQLite, None, None, Some(DEFAULT_WORKER_COUNT))
     }
 
     /// Generate the URI for the SQL connection to configure the SQL driver.
@@ -97,6 +93,12 @@ impl SQLConnectionOptions {
             SQLConnectionType::SQLite => self.connection.as_ref().unwrap_or(&"".to_string()) == ":memory:",
             _ => false,
         }
+    }
+}
+
+impl Default for SQLConnectionOptions {
+    fn default() -> Self {
+        Self::new(SQLConnectionType::SQLite, None, None, Some(DEFAULT_WORKER_COUNT))
     }
 }
 

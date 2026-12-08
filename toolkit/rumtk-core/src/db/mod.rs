@@ -19,36 +19,11 @@
  */
 mod sqlite;
 mod connection;
+pub mod types;
+pub mod helpers;
 
 pub use connection::{SQLConnectionOptions, SQLConnectionType, DEFAULT_WORKER_COUNT};
-use rumtk_arena::base::RUMResult;
-
-use crate::strings::rumtk_format;
-
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum SQLQueryType<T> {
-    Select(T),
-    Update(T),
-}
-
-#[derive(Debug, Clone)]
-pub enum SQLPool{
-    SQLite(sqlx::SqlitePool),
-    PostgreSQL(sqlx::PgPool),
-    MySQL(sqlx::MySqlPool),
-}
-
-pub async fn connect(config: &SQLConnectionOptions) -> RUMResult<SQLPool>
-{
-    match &config.connection_type {
-        SQLConnectionType::SQLite => {
-            let connection = sqlite::connect(config).await?;
-            Ok(SQLPool::SQLite(connection))
-        },
-        _ => Err(rumtk_format!("Unsupported database type: {:?}", config))
-    }
-}
+pub use helpers::*;
 
 ///
 /// Prepares the connection options for a SQL database connection.
@@ -62,6 +37,7 @@ pub async fn connect(config: &SQLConnectionOptions) -> RUMResult<SQLPool>
 /// ### Default Connection Options
 /// ```
 /// use rumtk_core::rumtk_sql_prepare_connection;
+/// use rumtk_core::db::SQLConnectionType;
 ///
 /// let options = rumtk_sql_prepare_connection!();
 ///
@@ -83,7 +59,10 @@ pub async fn connect(config: &SQLConnectionOptions) -> RUMResult<SQLPool>
 /// use rumtk_core::rumtk_sql_prepare_connection;
 /// use rumtk_core::db::SQLConnectionType;
 ///
-/// let options = rumtk_sql_prepare_connection!(SQLConnectionType::SQLite, ":memory:");
+/// let options = rumtk_sql_prepare_connection!(
+///     SQLConnectionType::SQLite,
+///     Some(":memory:".to_string())
+/// );
 ///
 /// assert_eq!(options.connection_type, SQLConnectionType::SQLite, "The connection is not SQLite!");
 /// assert!(options.is_in_memory(), "The connection is SQLite but not in-memory!");
@@ -93,7 +72,10 @@ pub async fn connect(config: &SQLConnectionOptions) -> RUMResult<SQLPool>
 /// use rumtk_core::rumtk_sql_prepare_connection;
 /// use rumtk_core::db::SQLConnectionType;
 ///
-/// let options = rumtk_sql_prepare_connection!(SQLConnectionType::SQLite, "mydb.sqlite");
+/// let options = rumtk_sql_prepare_connection!(
+///     SQLConnectionType::SQLite,
+///     Some("mydb.sqlite".to_string())
+/// );
 ///
 /// assert_eq!(options.connection_type, SQLConnectionType::SQLite, "The connection is not SQLite!");
 /// assert!(!options.is_in_memory(), "The connection is SQLite and in-memory, which is not expected!");
@@ -103,7 +85,11 @@ pub async fn connect(config: &SQLConnectionOptions) -> RUMResult<SQLPool>
 /// use rumtk_core::rumtk_sql_prepare_connection;
 /// use rumtk_core::db::SQLConnectionType;
 ///
-/// let options = rumtk_sql_prepare_connection!(SQLConnectionType::SQLite, "mydb.sqlite", "mode=ro");
+/// let options = rumtk_sql_prepare_connection!(
+///     SQLConnectionType::SQLite,
+///     Some("mydb.sqlite".to_string()),
+///     Some("mode=ro".to_string())
+/// );
 ///
 /// assert_eq!(options.connection_type, SQLConnectionType::SQLite, "The connection is not SQLite!");
 /// assert!(!options.is_in_memory(), "The connection is SQLite and in-memory, which is not expected!");
@@ -113,7 +99,11 @@ pub async fn connect(config: &SQLConnectionOptions) -> RUMResult<SQLPool>
 /// use rumtk_core::rumtk_sql_prepare_connection;
 /// use rumtk_core::db::SQLConnectionType;
 ///
-/// let options = rumtk_sql_prepare_connection!(SQLConnectionType::SQLite, "mydb.sqlite", "mode=ro");
+/// let options = rumtk_sql_prepare_connection!(
+///     SQLConnectionType::SQLite,
+///     Some("mydb.sqlite".to_string()),
+///     Some("mode=ro".to_string())
+/// );
 /// let uri = options.uri();
 ///
 /// assert_eq!(uri, "sqlite:mydb.sqlite?mode=ro", "The connection URI is wrong!");
@@ -157,9 +147,13 @@ macro_rules! rumtk_sql_prepare_connection {
 /// ## Examples
 /// ### In-Memory SQLite DB
 /// ```
-/// use rumtk_core::{rumtk_sql_connect_async, rumtk_resolve_task};
+/// use rumtk_core::{rumtk_sql_connect_async, rumtk_resolve_task, rumtk_spawn_task};
 ///
-/// let connection = rumtk_resolve_task!(rumtk_sql_connect_async!()).unwrap();
+/// let future = async move || {
+///     rumtk_sql_connect_async!()
+/// };
+/// let task = rumtk_spawn_task!(future());
+/// let connection = rumtk_resolve_task!(task).unwrap();
 ///
 /// assert!(connection.is_ok(), "Connection could not be started!");
 /// ```
@@ -192,7 +186,7 @@ macro_rules! rumtk_sql_connect_async {
 /// ```
 /// use rumtk_core::{rumtk_sql_connect};
 ///
-/// let connection = rumtk_sql_connect!().unwrap();
+/// let connection = rumtk_sql_connect!();
 ///
 /// assert!(connection.is_ok(), "Connection could not be started!");
 /// ```
@@ -202,12 +196,21 @@ macro_rules! rumtk_sql_connect {
         use $crate::rumtk_sql_prepare_connection;
 
         let opts = rumtk_sql_prepare_connection!();
-        rumtk_sql_connect!(&opts)
+        rumtk_sql_connect!(opts)
     }};
     ( $opts:expr ) => {{
-        use $crate::{rumtk_sql_connect, rumtk_resolve_task};
+        use $crate::{rumtk_sql_connect_async, rumtk_resolve_task, rumtk_spawn_task};
 
-        rumtk_resolve_task!(rumtk_sql_connect!($opts))
+        let options = $opts.clone();
+        let future = async move || {
+            // Necessary to force move of copy of options before referencing or you will get lifetime error when crossing to the tokio boundary.
+            let options_copy = options;
+            // Use reference of moved variable now that its lifetime matches the future's lifetime!
+            rumtk_sql_connect_async!(&options_copy)
+        };
+        let task = rumtk_spawn_task!(future());
+
+        rumtk_resolve_task!(task)
     }};
 }
 
