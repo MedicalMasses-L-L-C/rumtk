@@ -1,19 +1,18 @@
-#![feature(random)]
 #![feature(thread_id_value)]
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use rumtk_core::buffers::buffer_to_str;
+use rumtk_core::dependencies::rand::random_range;
 use rumtk_core::rumtk_sleep;
 use rumtk_core::strings::rumtk_format;
 use rumtk_web::components::title::title;
 use rumtk_web::*;
-use std::random::random;
 use std::sync::LazyLock;
 use std::thread::{spawn, JoinHandle, ThreadId};
 
 const EXPECTED_RESPONSE_SIZE: usize = 2012;
-static PORT: LazyLock<u16> = LazyLock::new(|| random::<u16>(..));
+static PORT: LazyLock<u16> = LazyLock::new(|| random_range(1024..65000));
 static ADDRESS: LazyLock<RUMString> = LazyLock::new(|| {
     let port = *PORT;
     rumtk_format!("http://127.0.0.1:{port}")
