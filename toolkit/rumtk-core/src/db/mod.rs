@@ -377,6 +377,41 @@ macro_rules! rumtk_sql_query_async {
 ///
 /// assert!(result, "Failed to create table!");
 /// ```
+/// ### Create Table & Add Data
+/// ```
+/// use rumtk_core::base::{RUMResult, RUMVec};
+/// use rumtk_core::strings::RUMString;
+/// use rumtk_core::{rumtk_sql_prepare_connection, rumtk_sql_connect_async, rumtk_sql_query_async, rumtk_resolve_task, rumtk_init_threads};
+///
+/// let result: RUMResult<RUMVec<(u32, RUMString)>> = rumtk_resolve_task!(
+///     async move {
+///         let options = rumtk_sql_prepare_connection!();
+///         let connection = rumtk_sql_connect_async!(&options).unwrap();
+///         rumtk_sql_query_async!(
+///             &connection,
+///             Update("CREATE TABLE IF NOT EXISTS test (id INTEGER PRIMARY KEY, name TEXT);")
+///         );
+///         rumtk_sql_query_async!(
+///             &connection,
+///             Update("INSERT INTO test (id, name) VALUES (?, ?)"),
+///             1,
+///             "Hello World"
+///         );
+///
+///         let result: RUMResult<RUMVec<(u32, RUMString)>> = rumtk_sql_query_async!(
+///             &connection,
+///             Select("SELECT id, name from test;")
+///         );
+///
+///
+///         return result;
+///     }
+/// );
+///
+/// let (id, name) = result.unwrap().first().unwrap().clone();
+///
+/// assert_eq!((id, name.as_str()), (1u32, "Hello World"), "Failed to create, update, and retrieve results from table!");
+/// ```
 ///
 #[macro_export]
 macro_rules! rumtk_sql_query {
