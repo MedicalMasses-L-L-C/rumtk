@@ -47,9 +47,7 @@ pub mod cli_utils {
     use crate::strings::{rumtk_format, RUMString};
     use crate::types::RUMCLIParser;
     use rumtk_arena::AsRUMSlice;
-    use std::io::{stdin, stdout, BufReader, BufWriter, Read, Write};
-    #[cfg(any(target_family = "unix", target_os = "linux", target_os = "macos"))]
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::io::{stdin, stdout, Read, StdinLock, Write};
 
     pub type BufferSlice = RUMVec<u8>;
     pub type CliSTDInput = RUMVec<u8>;
@@ -88,10 +86,11 @@ pub mod cli_utils {
     /// ```
     ///
     pub fn read_stdin(minimum_size: usize) -> RUMResult<CliSTDInput> {
+        let mut locked = stdin().lock();
         let mut stdin_buffer = CliSTDInput::with_capacity(minimum_size);
 
         loop {
-            let s = read_some_stdin(&mut stdin_buffer)?;
+            let s = read_some_stdin(&mut locked, &mut stdin_buffer)?;
 
             // If we attempt the next read, it is likely to be a 0 byte read. Why does this matter?
             // Well, if the other end of the pipe is still open, the read call will stall in Rust's
@@ -172,112 +171,44 @@ pub mod cli_utils {
     /// use rumtk_core::base::RUMVec;
     ///
     /// let mut stdin_buffer = RUMVec::with_capacity(CPU_PAGE_SIZE);
-    /// let mut s = read_some_stdin(&mut stdin_buffer).unwrap();
+    /// let mut locked = stdin.lock();
+    /// let mut s = read_some_stdin(&mut locked, &mut stdin_buffer).unwrap();
     /// let mut totas_s = s;
     /// while s > 0 {
-    ///    s = read_some_stdin(&mut stdin_buffer).unwrap();
+    ///    s = read_some_stdin(&mut locked, &mut stdin_buffer).unwrap();
     ///    totas_s += s;
     /// }
     ///
     /// assert_eq!(totas_s, 0, "Returned data with {} size even though we expected 0 bytes!", totas_s)
     /// ```
     ///
-    #[inline]
-    #[cfg(target_os = "windows")]
-    pub fn read_some_stdin(buf: &mut BufferSlice) -> RUMResult<usize> {
+    #[inline(always)]
+    pub fn read_some_stdin(stdin: &mut StdinLock, buf: &mut BufferSlice) -> RUMResult<usize> {
         let mut chunk: BufferChunk = [0; STD_IN_STEP_SIZE];
 
-        match stdin().lock().read(&mut chunk[..]) {
+        //Read directly from std input
+        match stdin.read(&mut chunk[..]) {
             Ok(s) => {
                 buf.extend_from_slice(&chunk[..s]);
                 Ok(s)
-            }
-            Err(e) => Err(rumtk_format!("Error reading stdin chunk because {}!", e)),
-        }
-    }
-
-    ///
-    /// Consumes the incoming buffer in chunks of [CPU_SIMD_64_SIZE](crate::cpu::CPU_SIMD_64_SIZE) bytes size.
-    ///
-    /// ## Example
-    ///
-    /// ```
-    /// use std::io::stdin;
-    /// use std::io::prelude::*;
-    /// use std::process::{Command, Stdio};
-    /// use rumtk_core::cli::cli_utils::{read_some_stdin};
-    /// use rumtk_core::cpu::CPU_PAGE_SIZE;
-    /// use rumtk_core::base::RUMVec;
-    ///
-    /// let mut stdin_buffer = RUMVec::with_capacity(CPU_PAGE_SIZE);
-    /// let mut s = read_some_stdin(&mut stdin_buffer).unwrap();
-    /// let mut totas_s = s;
-    /// while s > 0 {
-    ///    s = read_some_stdin(&mut stdin_buffer).unwrap();
-    ///    totas_s += s;
-    /// }
-    ///
-    /// assert_eq!(totas_s, 0, "Returned data with {} size even though we expected 0 bytes!", totas_s)
-    /// ```
-    ///
-    #[cfg(any(target_family = "unix", target_os = "linux", target_os = "macos"))]
-    pub fn read_some_stdin(buf: &mut BufferSlice) -> RUMResult<usize> {
-        // Create an unbuffered File handle from file descriptor 1 (stdout)
-        let locked = stdin().lock();
-        let stdin_fd = locked.as_raw_fd();
-        let mut chunk: BufferChunk = [0; STD_IN_STEP_SIZE];
-
-        let mut file = BufReader::new(unsafe { std::fs::File::from_raw_fd(stdin_fd) });
-
-        //Read directly from std input
-        let count = match file.read(&mut chunk[..]) {
-            Ok(s) => {
-                buf.extend_from_slice(&chunk[..s]);
-                std::mem::forget(file);
-                s
             },
-            Err(e) => return Err(rumtk_format!("Error writing to stdout because {}", e)),
-        };
-
-        Ok(count)
+            Err(e) => Err(rumtk_format!("Error writing to stdout because {}", e)),
+        }
     }
 
     ///
     /// Writes [RUMBuffer] to `stdout`.
     ///
-    #[cfg(target_os = "windows")]
-    pub fn write_stdout<R: AsSlice>(data: CliSTDOutput<R>) -> RUMResult<()> {
-        match stdout().lock().write_all(data.as_rum_slice()) {
+    #[inline(always)]
+    pub fn write_stdout<R: AsRUMSlice>(data: CliSTDOutput<R>) -> RUMResult<()> {
+        let mut locked = stdout().lock();
+
+        match locked.write_all(data.as_rum_slice()) {
             Ok(_) => {}
             Err(e) => return Err(rumtk_format!("Error writing to stdout because => {}", e)),
         };
-        flush_stdout()?;
-        Ok(())
-    }
 
-    #[cfg(any(target_family = "unix", target_os = "linux", target_os = "macos"))]
-    pub fn write_stdout<R: AsRUMSlice>(data: CliSTDOutput<R>) -> RUMResult<()> {
-        // Create an unbuffered File handle from file descriptor 1 (stdout)
-        let locked = stdout().lock();
-        let stdout_fd = locked.as_raw_fd();
-
-        let mut file = BufWriter::new(unsafe { std::fs::File::from_raw_fd(stdout_fd) });
-
-        // Write bytes directly
-        match file.write_all(data.as_rum_slice()) {
-            Ok(_) => {
-                file.flush().unwrap_or_default();
-                std::mem::forget(file);
-            },
-            Err(e) => return Err(rumtk_format!("Error writing to stdout because {}", e)),
-        };
-
-        flush_stdout()?;
-        Ok(())
-    }
-
-    fn flush_stdout() -> RUMResult<()> {
-        match stdout().flush() {
+        match locked.flush() {
             Ok(_) => Ok(()),
             Err(e) => Err(rumtk_format!("Error flushing stdout because => {}", e)),
         }
