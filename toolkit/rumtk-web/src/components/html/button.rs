@@ -20,7 +20,7 @@
 use crate::components::title::{title, Title};
 use crate::utils::types::SharedAppState;
 use crate::{rumtk_web_params_map, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe, PARAMS_TITLE};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate, Debug, Clone)]
 #[template(

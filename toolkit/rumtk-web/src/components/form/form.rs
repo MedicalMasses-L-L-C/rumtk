@@ -22,7 +22,7 @@ use crate::components::form::form_node::FormNode;
 use crate::defaults::{DEFAULT_HTMX_SWAP_MODE, DEFAULT_NO_TEXT, DEFAULT_PROGRESS_MODE, DEFAULT_TEXT_ITEM, PARAMS_CSS_CLASS, PARAMS_ENDPOINT, PARAMS_MODULE, PARAMS_PROGRESS_MODE, PARAMS_SWAP_MODE, PARAMS_TITLE, PARAMS_TYPE, SECTION_ENDPOINTS, SECTION_MODULES};
 use crate::utils::types::{RUMString, SharedAppState, URLParams, URLPath};
 use crate::{rumtk_web_get_config, rumtk_web_get_config_section, rumtk_web_get_form, rumtk_web_get_text_item, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe};
-use rumtk_core::rumtk_generate_id;
+use crate::rumtk_core::rumtk_generate_id;
 
 #[derive(RUMWebTemplate, Debug)]
 #[template(

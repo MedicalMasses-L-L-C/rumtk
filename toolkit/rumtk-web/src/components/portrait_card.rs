@@ -22,8 +22,8 @@ use crate::components::contact_card::{contact_card, ContactCard};
 use crate::utils::defaults::{DEFAULT_TEXT_ITEM, PARAMS_CSS_CLASS, PARAMS_SECTION, PARAMS_TYPE};
 use crate::utils::types::{SharedAppState, URLParams, URLPath};
 use crate::{rumtk_web_get_config, rumtk_web_get_config_string, rumtk_web_get_text_item, rumtk_web_params_map, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe};
-use rumtk_core::base::RUMResult;
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::strings::RUMString;
 
 type PortraitGrid = Vec<Vec<ContactCard>>;
 

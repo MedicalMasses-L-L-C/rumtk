@@ -19,7 +19,7 @@
  */
 use crate::components::html::{script, Script};
 use crate::{rumtk_web_get_config, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe, SharedAppState, TextMap, DEFAULT_SCRIPT_IMPORT, DEFAULT_TEXT};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 use std::sync::LazyLock;
 
 static DEFAULT_GCAPTCHA_JS_URL: LazyLock<RUMString> = LazyLock::new(|| "https://www.google.com/recaptcha/enterprise.js".to_string());

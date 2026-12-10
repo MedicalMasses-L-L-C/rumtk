@@ -17,7 +17,7 @@
  *     You should have received a copy of the GNU General Public License
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-use rumtk_core::strings::{rumtk_format, string_to_b64, RUMString};
+use crate::rumtk_core::strings::{rumtk_format, string_to_b64, RUMString};
 
 ///
 /// Turn a payload into a `base64` encoded, `data` url to embed payload into tag.

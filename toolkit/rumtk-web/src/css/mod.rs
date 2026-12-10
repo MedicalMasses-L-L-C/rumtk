@@ -19,13 +19,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::utils::packaging::{minify_asset, Asset};
-use rumtk_core::hash::has_same_hash;
-use rumtk_core::strings::{RUMString, RUMStringConversions};
+use crate::rumtk_core::hash::has_same_hash;
+use crate::rumtk_core::strings::RUMString;
 use std::{fs, path};
 mod defaults;
 
 pub use defaults::*;
-use rumtk_core::base::RUMResult;
+use crate::rumtk_core::base::RUMResult;
 
 pub fn bundle_css(sources: &Vec<String>, out_dir: &str, out_file: &str, skip_default_css: bool) -> RUMResult<()> {
     let mut css: RUMString = match skip_default_css {

@@ -22,9 +22,9 @@ mod email;
 
 use crate::utils::APIFunction;
 use crate::{APIPath, FormData, HTMLResult, RUMWebData, SharedAppState};
-use rumtk_core::cache::{new_cache, LazyRUMCache};
-use rumtk_core::strings::{rumtk_format, RUMString};
-use rumtk_core::{rumtk_cache_get, rumtk_cache_push};
+use crate::rumtk_core::cache::{new_cache, LazyRUMCache};
+use crate::rumtk_core::strings::{rumtk_format, RUMString};
+use crate::rumtk_core::{rumtk_cache_get, rumtk_cache_push};
 
 pub type APICache = LazyRUMCache<RUMString, APIFunction>;
 pub type APIItem<'a> = (&'a str, APIFunction);

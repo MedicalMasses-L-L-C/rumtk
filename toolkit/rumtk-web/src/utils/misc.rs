@@ -18,7 +18,7 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 use crate::URLParams;
-use rumtk_core::strings::{rumtk_format, RUMString};
+use crate::rumtk_core::strings::{rumtk_format, RUMString};
 
 #[inline]
 pub fn params_to_string(params: &URLParams) -> RUMString {

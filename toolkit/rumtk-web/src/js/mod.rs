@@ -17,8 +17,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-use rumtk_core::base::RUMResult;
-use rumtk_core::strings::{rumtk_format, RUMString};
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::strings::{rumtk_format, RUMString};
 use std::{fs, path};
 
 mod default_library;

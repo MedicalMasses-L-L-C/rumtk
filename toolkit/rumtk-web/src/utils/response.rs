@@ -23,7 +23,7 @@
 use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 pub type HTMLResponse = Response<Body>;
 

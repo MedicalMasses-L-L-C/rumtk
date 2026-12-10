@@ -23,7 +23,7 @@ use crate::components::form::props::InputProps;
 use crate::components::form::select_element::select_element;
 use crate::defaults::{ELEMENT_INPUT, ELEMENT_LABEL, ELEMENT_SELECT, ELEMENT_TEXTAREA};
 use crate::ComponentResult;
-use rumtk_core::strings::rumtk_format;
+use crate::rumtk_core::strings::rumtk_format;
 
 pub fn form_element(element: &str, data: &str, props: InputProps, css_class: &str) -> ComponentResult<FormNode> {
     match element {

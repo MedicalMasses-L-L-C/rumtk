@@ -49,6 +49,7 @@ pub mod threading;
 pub mod types;
 pub mod instrumentation;
 pub mod regex;
+pub mod db;
 
 pub use rumtk_arena::buffers;
 pub use rumtk_arena::cpu;

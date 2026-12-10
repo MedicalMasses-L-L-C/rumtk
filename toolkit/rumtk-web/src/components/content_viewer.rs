@@ -24,8 +24,8 @@ use crate::utils::defaults::{
 };
 use crate::utils::types::{SharedAppState, URLParams, URLPath};
 use crate::{rumtk_web_get_config, rumtk_web_get_text_item, ComponentResult, RUMWebTemplate};
-use rumtk_core::rumtk_generate_id;
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::rumtk_generate_id;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate, Debug)]
 #[template(

@@ -22,7 +22,7 @@ use crate::defaults::{DEFAULT_NO_TEXT, PARAMS_ID};
 use crate::utils::defaults::{DEFAULT_TEXT_ITEM, PARAMS_CSS_CLASS, PARAMS_TYPE, SECTION_SERVICES};
 use crate::utils::types::{SharedAppState, TextMap, URLParams, URLPath};
 use crate::{rumtk_web_get_config, rumtk_web_get_config_section, rumtk_web_get_text_item, rumtk_web_modify_state, ComponentResult, RUMWebTemplate};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate, Debug, Clone)]
 #[template(

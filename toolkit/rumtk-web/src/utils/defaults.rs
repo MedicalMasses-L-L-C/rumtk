@@ -21,7 +21,7 @@
 use crate::utils::ConstTextMap;
 use crate::{rumtk_web_params_map, NestedNestedTextMap, NestedTextMap, RUMWebDataProxy, TextMap};
 use phf_macros::phf_ordered_map;
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 use std::sync::LazyLock;
 /*
    TextMap

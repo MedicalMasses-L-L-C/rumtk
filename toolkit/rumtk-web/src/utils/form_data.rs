@@ -18,13 +18,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-use rumtk_core::base::RUMResult;
-use rumtk_core::buffers::buffer_to_string;
-use rumtk_core::buffers::*;
-use rumtk_core::strings::{
+use crate::rumtk_core::base::RUMResult;
+use crate::rumtk_core::buffers::buffer_to_string;
+use crate::rumtk_core::buffers::*;
+use crate::rumtk_core::strings::{
     rumtk_format, RUMString,
 };
-use rumtk_core::types::{RUMHashMap, RUMID};
+use crate::rumtk_core::types::{RUMHashMap, RUMID};
 
 use crate::utils::defaults::*;
 use crate::{RUMWebData, RouterForm};
@@ -65,14 +65,14 @@ pub async fn get_type(content_type: &str) -> &'static str {
 /// ### Plaintext only
 /// ```
 /// use axum::body::Body;
-/// use rumtk_core::{rumtk_spawn_task, rumtk_resolve_task};
+/// use rumtk_web::rumtk_core::{rumtk_spawn_task, rumtk_resolve_task};
 /// use rumtk_web::utils::testdata::data::TESTDATA_FORMDATA_REQUEST;
 /// use rumtk_web::utils::RouterForm;
 /// use rumtk_web::utils::form_data::compile_form_data;
 /// use rumtk_web::FormData;
 /// use axum::extract::{Request, FromRequest};
-/// use rumtk_core::base::RUMResult;
-/// use rumtk_core::buffers::*;
+/// use rumtk_web::rumtk_core::base::RUMResult;
+/// use rumtk_web::rumtk_core::buffers::*;
 /// use rumtk_web::form_data::FormResult;
 ///
 /// let expected_form = FormData::default();

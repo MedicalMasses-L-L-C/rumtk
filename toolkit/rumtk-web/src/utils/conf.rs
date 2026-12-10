@@ -18,23 +18,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+use crate::defaults::{DEFAULT_LANG_ITEM, DEFAULT_THEME_ITEM};
 use crate::jobs::{Job, JobID};
+use crate::rumtk_core::base::RUMVec;
+use crate::rumtk_core::net::tcp::SafeLock;
+use crate::rumtk_core::pipelines::pipeline_types::RUMCommandLine;
+use crate::rumtk_core::serde::{RUMDeJson, RUMSerJson};
+use crate::rumtk_core::types::RUMID;
+use crate::rumtk_core::types::{RUMHashMap, RUMOrderedMap};
+use crate::rumtk_core::{rumtk_generate_id, rumtk_new_lock};
 use crate::utils::defaults::DEFAULT_TEXT_ITEM;
 use crate::utils::types::RUMString;
+use crate::{NestedNestedTextMap, NestedTextMap, PipelineGroup, RootNestedNestedTextMap, TextMap};
 use askama::PrimitiveType;
 use axum::extract::State;
-use tower_http::cors::CorsLayer;
 pub use phf_macros::phf_ordered_map as rumtk_create_const_ordered_map;
-use crate::defaults::{DEFAULT_LANG_ITEM, DEFAULT_THEME_ITEM};
-use crate::{NestedNestedTextMap, NestedTextMap, PipelineGroup, RootNestedNestedTextMap, TextMap};
 use reqwest::header;
-use rumtk_core::base::RUMVec;
-use rumtk_core::net::tcp::SafeLock;
-use rumtk_core::pipelines::pipeline_types::RUMCommandLine;
-use rumtk_core::serde::{RUMDeJson, RUMSerJson};
-use rumtk_core::types::RUMID;
-use rumtk_core::types::{RUMHashMap, RUMOrderedMap};
-use rumtk_core::{rumtk_generate_id, rumtk_new_lock};
+use tower_http::cors::CorsLayer;
 
 #[derive(RUMSerJson, RUMDeJson, PartialEq, Debug, Clone, Default)]
 pub struct FlagsConf {
@@ -415,10 +415,10 @@ pub type RouterAppState = State<SharedAppState>;
 /// ## Example
 /// ```
 /// use std::fs;
-/// use rumtk_core::rumtk_new_lock;
+/// use rumtk_web::rumtk_core::rumtk_new_lock;
 /// use rumtk_web::{rumtk_web_save_conf, rumtk_web_load_conf, rumtk_web_get_config};
 /// use rumtk_web::{AppConf};
-/// use rumtk_core::strings::RUMString;
+/// use rumtk_web::rumtk_core::strings::RUMString;
 ///
 /// #[derive(Default)]
 /// struct Args {
@@ -457,9 +457,9 @@ macro_rules! rumtk_web_load_conf {
         rumtk_web_load_conf!($args, DEFAULT_APP_CONFIG)
     }};
     ( $args:expr, $path:expr ) => {{
-        use rumtk_core::rumtk_deserialize;
-        use rumtk_core::strings::RUMStringConversions;
-        use rumtk_core::types::RUMHashMap;
+        use $crate::rumtk_core::rumtk_deserialize;
+        use $crate::rumtk_core::strings::RUMStringConversions;
+        use $crate::rumtk_core::types::RUMHashMap;
         use $crate::AppConf;
         use std::fs;
 
@@ -499,9 +499,9 @@ macro_rules! rumtk_web_load_conf {
 /// ## Example
 /// ```
 /// use std::fs;
-/// use rumtk_core::rumtk_new_lock;
+/// use rumtk_web::rumtk_core::rumtk_new_lock;
 /// use rumtk_web::rumtk_web_save_conf;
-/// use rumtk_core::strings::RUMString;
+/// use rumtk_web::rumtk_core::strings::RUMString;
 ///
 /// let path = "./test_conf.json";
 ///
@@ -527,8 +527,8 @@ macro_rules! rumtk_web_save_conf {
         rumtk_web_save_conf!(DEFAULT_APP_CONFIG)
     }};
     ( $path:expr ) => {{
-        use rumtk_core::rumtk_serialize;
-        use rumtk_core::strings::RUMStringConversions;
+        use $crate::rumtk_core::rumtk_serialize;
+        use $crate::rumtk_core::strings::RUMStringConversions;
         use std::fs;
         use $crate::utils::AppConf;
 
@@ -570,7 +570,7 @@ macro_rules! rumtk_web_get_config_section {
 ///
 /// ## Example
 /// ```
-/// use rumtk_core::rumtk_new_lock;
+/// use rumtk_web::rumtk_core::rumtk_new_lock;
 /// use rumtk_web::{AppState};
 /// use rumtk_web::defaults::DEFAULT_TEXT_ITEM;
 /// use rumtk_web::{rumtk_web_get_pipelines};
@@ -597,7 +597,7 @@ macro_rules! rumtk_web_get_pipelines {
 ///
 /// ## Example
 /// ```
-/// use rumtk_core::rumtk_new_lock;
+/// use rumtk_web::rumtk_core::rumtk_new_lock;
 /// use rumtk_web::{AppState};
 /// use rumtk_web::{rumtk_web_set_config, rumtk_web_get_config};
 ///
@@ -611,7 +611,7 @@ macro_rules! rumtk_web_get_pipelines {
 #[macro_export]
 macro_rules! rumtk_web_get_config {
     ( $state:expr ) => {{
-        use rumtk_core::{rumtk_lock_read};
+        use $crate::rumtk_core::{rumtk_lock_read};
         rumtk_lock_read!($state.clone()).get_config()
     }};
 }
@@ -622,8 +622,8 @@ macro_rules! rumtk_web_get_config {
 ///
 /// ## Example
 /// ```
-/// use rumtk_core::rumtk_new_lock;
-/// use rumtk_core::strings::RUMString;
+/// use rumtk_web::rumtk_core::rumtk_new_lock;
+/// use rumtk_web::rumtk_core::strings::RUMString;
 /// use rumtk_web::{AppState};
 /// use rumtk_web::{rumtk_web_set_config, rumtk_web_get_config};
 ///
@@ -640,7 +640,7 @@ macro_rules! rumtk_web_get_config {
 #[macro_export]
 macro_rules! rumtk_web_set_config {
     ( $state:expr ) => {{
-        use rumtk_core::rumtk_lock_write;
+        use $crate::rumtk_core::rumtk_lock_write;
         rumtk_lock_write!($state.clone()).get_config_mut()
     }};
 }
@@ -650,8 +650,8 @@ macro_rules! rumtk_web_set_config {
 ///
 /// ## Example
 /// ```
-/// use rumtk_core::rumtk_new_lock;
-/// use rumtk_core::strings::RUMString;
+/// use rumtk_web::rumtk_core::rumtk_new_lock;
+/// use rumtk_web::rumtk_core::strings::RUMString;
 /// use rumtk_web::{AppState, ClipboardID, SharedAppState};
 /// use rumtk_web::rumtk_web_modify_state;
 ///
@@ -666,7 +666,7 @@ macro_rules! rumtk_web_set_config {
 #[macro_export]
 macro_rules! rumtk_web_modify_state {
     ( $state:expr ) => {{
-        use rumtk_core::rumtk_lock_write;
+        use $crate::rumtk_core::rumtk_lock_write;
         rumtk_lock_write!($state.clone())
     }};
 }

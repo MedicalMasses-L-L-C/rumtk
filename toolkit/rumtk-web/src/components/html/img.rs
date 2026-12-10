@@ -27,7 +27,7 @@
 ///
 use crate::utils::defaults::{PARAMS_CSS_CLASS, PARAMS_SOURCE_URL};
 use crate::{ComponentResult, RUMWebTemplate};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate, Debug, Clone)]
 #[template(

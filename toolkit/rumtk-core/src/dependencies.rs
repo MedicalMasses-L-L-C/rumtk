@@ -19,5 +19,7 @@
  */
 
 pub use clap;
-pub use tokio;
 pub use maplit;
+pub use rand;
+pub use sqlx;
+pub use tokio;

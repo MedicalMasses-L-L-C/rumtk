@@ -20,11 +20,10 @@
  */
 pub mod index;
 
+use crate::rumtk_core::cache::{new_cache, LazyRUMCache};
+use crate::rumtk_core::strings::RUMString;
+use crate::rumtk_core::{rumtk_cache_get, rumtk_cache_push};
 use crate::utils::PageFunction;
-use rumtk_core::cache::{new_cache, LazyRUMCache};
-use rumtk_core::strings::RUMString;
-use rumtk_core::{rumtk_cache_get, rumtk_cache_push};
-use std::ops::Deref;
 
 pub type PageCache = LazyRUMCache<RUMString, PageFunction>;
 pub type PageItem<'a> = (&'a str, PageFunction);
@@ -95,7 +94,7 @@ macro_rules! rumtk_web_register_page {
 /// ### With Named Page
 ///
 /// ```
-/// use rumtk_core::strings::rumtk_format;
+/// use rumtk_web::rumtk_core::strings::rumtk_format;
 /// use rumtk_web::defaults::{PARAMS_TITLE};
 /// use rumtk_web::components::title::title;
 /// use rumtk_web::utils::{SharedAppState, RenderedPageComponentsResult};
@@ -121,7 +120,7 @@ macro_rules! rumtk_web_register_page {
 /// ### With Default Page
 ///
 /// ```
-/// use rumtk_core::strings::rumtk_format;
+/// use rumtk_web::rumtk_core::strings::rumtk_format;
 /// use rumtk_web::defaults::{PARAMS_TITLE};
 /// use rumtk_web::components::title::title;
 /// use rumtk_web::utils::{SharedAppState, RenderedPageComponentsResult};
@@ -172,7 +171,7 @@ macro_rules! rumtk_web_get_default_page {
 ///
 ///```
 /// use std::ops::Deref;
-/// use rumtk_core::strings::rumtk_format;
+/// use rumtk_web::rumtk_core::strings::rumtk_format;
 /// use rumtk_web::defaults::{PARAMS_TITLE};
 /// use rumtk_web::components::title::title;
 /// use rumtk_web::utils::{SharedAppState, RenderedPageComponentsResult};

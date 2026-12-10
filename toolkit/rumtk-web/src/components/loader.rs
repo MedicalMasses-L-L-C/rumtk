@@ -20,7 +20,7 @@
 use crate::defaults::{DEFAULT_TEXT_ITEM, PARAMS_CSS_CLASS};
 use crate::{rumtk_web_get_text_item, ComponentResult};
 use crate::{RUMWebTemplate, SharedAppState, URLParams, URLPath};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate, Debug)]
 #[template(

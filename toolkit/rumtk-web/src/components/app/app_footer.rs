@@ -23,7 +23,7 @@ use crate::components::html::{footer, Footer};
 use crate::components::socials::{socials, Socials};
 use crate::utils::types::{SharedAppState, URLParams, URLPath};
 use crate::{rumtk_web_get_config, rumtk_web_params_map, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe, PARAMS_ID, PARAMS_TARGET, PARAMS_TITLE};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 #[derive(RUMWebTemplate, Debug, Clone)]
 #[template(

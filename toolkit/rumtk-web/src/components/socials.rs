@@ -22,7 +22,7 @@ use crate::utils::defaults::{DEFAULT_TEXT_ITEM, PARAMS_CSS_CLASS, SECTION_SOCIAL
 };
 use crate::utils::types::{RUMString, SharedAppState, URLParams, URLPath};
 use crate::{rumtk_web_get_config, rumtk_web_get_config_section, rumtk_web_get_text_item, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe};
-use rumtk_core::strings::rumtk_format;
+use crate::rumtk_core::strings::rumtk_format;
 
 #[derive(Debug, Clone)]
 struct Social {

@@ -1,7 +1,7 @@
 [package]
 name = "rumtk-core"
 description = "Core library for providing general functionality to support the other RUMTK crates. See rumtk-hl7-v2 crate as example"
-version = "0.20.3"
+version = "0.21.0"
 license = "LGPL-3.0"
 homepage = "https://github.com/luissantosHCIT/rumtk/tree/main/toolkit/rumtk-core"
 documentation = "https://docs.rs/rumtk-core"
@@ -63,3 +63,4 @@ nanoid = "0.4.0"
 rand = "0.10.1"
 base64 = "0.22.1"
 maplit = "1.0.2"
+sqlx = { version = "0.9.1", features = ["default", "sqlite", "postgres", "mysql", "runtime-tokio"] }

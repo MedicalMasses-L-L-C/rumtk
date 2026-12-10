@@ -19,7 +19,7 @@
  */
 use crate::utils::types::{SharedAppState, URLParams, URLPath};
 use crate::{rumtk_web_get_config, ComponentResult, RUMWebTemplate, RUMWebTemplateSafe, DEFAULT_TEXTMAP};
-use rumtk_core::strings::RUMString;
+use crate::rumtk_core::strings::RUMString;
 
 pub const YOUTRACK_SANITIZER_TAGS: &str = "script";
 pub const YOUTRACK_SANITIZER_ATTRIBUTES: &[&str] = &[
