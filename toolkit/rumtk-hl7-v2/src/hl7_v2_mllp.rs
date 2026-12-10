@@ -199,12 +199,12 @@ pub mod mllp_v2 {
         AsyncRwLock, RUMClient, RUMNetClient, RUMNetClientMessageQueue, RUMNetMessageQueue,
         RUMServer, SafeServer,
     };
-    use rumtk_core::strings::{RUMString, ASCII_ESCAPE_PREFIX_UPPER, EMPTY_RUMSTRING};
+    use rumtk_core::strings::{RUMString, EMPTY_RUMSTRING};
     use rumtk_core::threading::threading_manager::SafeTaskArgs;
     use rumtk_core::types::RUMOrderedMap;
-    use rumtk_core::{rumtk_async_sleep, rumtk_create_task, rumtk_exec_task, rumtk_resolve_task, rumtk_string_escape};
+    use rumtk_core::{rumtk_async_sleep, rumtk_create_task, rumtk_exec_task, rumtk_resolve_task};
     use std::sync::{Arc, Mutex};
-    use tokio::task::JoinHandle;
+    use std::thread::JoinHandle;
 
     pub type MLLPClientMessages = RUMVec<RUMNetMessage>;
     pub type MLLPMessages = RUMOrderedMap<RUMString, MLLPClientMessages>;
@@ -250,8 +250,9 @@ pub mod mllp_v2 {
     ///
     /// *\<[SB]\>payload\<[EB]\>\<[CR]\>*
     ///
-    pub fn mllp_encode(message: &RUMString) -> RUMNetMessage {
-        mllp_encode_bytes(message.as_bytes())
+    #[inline(always)]
+    pub fn mllp_encode(message: &RUMNetMessage) -> RUMNetMessage {
+        mllp_encode_bytes(&message[..])
     }
 
     ///
@@ -259,6 +260,7 @@ pub mod mllp_v2 {
     ///
     /// *\<[SB]\>payload\<[EB]\>\<[CR]\>*
     ///
+    #[inline(always)]
     pub fn mllp_encode_bytes(bytes: &[u8]) -> RUMNetMessage {
         let mut packaged = RUMNetMessage::with_capacity(bytes.len() + 3);
         packaged.push(SB);
@@ -308,27 +310,6 @@ pub mod mllp_v2 {
             }
         };
         Ok(RUMNetMessage::from(&message[start_index..end_index]))
-    }
-
-    ///
-    /// Depending on [MLLP_FILTER_POLICY], transform the string payload.
-    ///
-    /// -   If policy is None => clone string.
-    /// -   If policy is escape => force escaping of string input such that it is all within the
-    ///      printable range of ASCII.
-    /// -   If the policy is to filter, remove all non printable ASCII characters and weird bytes.
-    ///
-    /// I made this function to allow utilities to better control what kind of outbound message
-    /// sanitization to enforce in the production environment.
-    ///
-    pub fn mllp_filter_message(
-        msg: &str,
-        mllp_filter_policy: &MLLP_FILTER_POLICY,
-    ) -> RUMResult<RUMString> {
-        match mllp_filter_policy {
-            MLLP_FILTER_POLICY::None => Ok(msg.to_string()),
-            MLLP_FILTER_POLICY::EscapeInput => Ok(rumtk_string_escape!(msg, ASCII_ESCAPE_PREFIX_UPPER)),
-        }
     }
 
     ///
@@ -524,7 +505,7 @@ pub mod mllp_v2 {
         /// We reattempt sending the message every [TIMEOUT_STEP_SOURCE](TIMEOUT_STEP_SOURCE) seconds until we receive
         /// a valid response or reach the maximum timeout defined in [TIMEOUT_SOURCE](TIMEOUT_SOURCE).
         ///
-        pub async fn send_message(&mut self, message: &str, endpoint: &RUMString) -> RUMResult<()> {
+        pub async fn send_message(&mut self, message: &RUMNetMessage, endpoint: &RUMString) -> RUMResult<()> {
             let mut last_error = EMPTY_RUMSTRING.to_owned();
             for i in 0..RETRY_SOURCE {
                 self.send(message, endpoint).await?;
@@ -583,9 +564,8 @@ pub mod mllp_v2 {
             ))
         }
 
-        pub async fn send(&mut self, message: &str, endpoint: &RUMString) -> RUMResult<()> {
-            let filtered = mllp_filter_message(message, &self.filter_policy)?;
-            let encoded = mllp_encode(&filtered);
+        pub async fn send(&mut self, message: &RUMNetMessage, endpoint: &RUMString) -> RUMResult<()> {
+            let encoded = mllp_encode(message);
             self.next_layer()
                 .await
                 .send_message(&encoded, endpoint)
@@ -741,7 +721,7 @@ pub mod mllp_v2 {
             self.channel.lock().await
         }
 
-        pub async fn send_message(&mut self, message: &str) -> RUMResult<()> {
+        pub async fn send_message(&mut self, message: &RUMNetMessage) -> RUMResult<()> {
             self.next_layer()
                 .await
                 .send_message(message, &self.peer)
@@ -779,7 +759,7 @@ pub mod mllp_v2 {
         peer: RUMString,
     }
 
-    type MLLPSendArgs = (SafeAsyncMLLP, RUMString, RUMString);
+    type MLLPSendArgs = (SafeAsyncMLLP, RUMNetMessage, RUMString);
     type MLLPReceiveArgs = (SafeAsyncMLLP, RUMString);
 
     impl MLLPChannel {
@@ -790,7 +770,7 @@ pub mod mllp_v2 {
             }
         }
 
-        pub fn send_message(&mut self, message: &str) -> RUMResult<()> {
+        pub fn send_message(&mut self, message: RUMNetMessage) -> RUMResult<()> {
             rumtk_exec_task!(
                 async |args: &SafeTaskArgs<MLLPSendArgs>| -> RUMResult<()> {
                     let owned_args = args.write().await;
@@ -800,7 +780,7 @@ pub mod mllp_v2 {
                 },
                 vec![(
                     self.channel.clone(),
-                    message.to_string(),
+                    message,
                     self.peer.clone()
                 )]
             )
@@ -860,7 +840,7 @@ pub mod mllp_v2_helpers {
         SafeAsyncMLLP, SafeMLLPChannel, MLLP_FILTER_POLICY,
     };
     use rumtk_core::base::RUMResult;
-    use rumtk_core::net::tcp::{ClientIDList, ConnectionInfo, NET_SLEEP_TIMEOUT};
+    use rumtk_core::net::tcp::{ClientIDList, ConnectionInfo, RUMNetMessage, NET_SLEEP_TIMEOUT};
     use rumtk_core::net::tcp_helpers::to_ip_port;
     use rumtk_core::rumtk_sleep;
     use rumtk_core::strings::{rumtk_format, RUMString};
@@ -895,27 +875,31 @@ pub mod mllp_v2_helpers {
         Ok(to_ip_port(&address_str))
     }
 
+    #[inline(always)]
     pub fn mllp_get_client_ids(mllp: SafeAsyncMLLP) -> RUMResult<ClientIDList> {
         block_on_task(async move { Ok(mllp.lock().await.get_client_ids().await) })
     }
 
+    #[inline(always)]
     pub fn mllp_is_server(mllp: SafeAsyncMLLP) -> bool {
         block_on_task(async move { mllp.lock().await.is_server().await })
     }
 
+    #[inline(always)]
     pub fn mllp_receive(mllp: SafeAsyncMLLP) -> RUMResult<MLLPMessages> {
         block_on_task(async move { mllp.lock().await.receive_messages().await })
     }
 
+    #[inline(always)]
     pub fn mllp_receive_client(mllp: SafeAsyncMLLP, ep: &str) -> RUMResult<MLLPClientMessages> {
         let endpoint = RUMString::from(ep);
         block_on_task(async move { mllp.lock().await.receive_client_messages(&endpoint).await })
     }
 
-    pub fn mllp_send(mllp: SafeAsyncMLLP, ep: &str, msg: &str) -> RUMResult<()> {
+    #[inline(always)]
+    pub fn mllp_send(mllp: SafeAsyncMLLP, ep: &str, msg: RUMNetMessage) -> RUMResult<()> {
         let endpoint = RUMString::from(ep);
-        let message = RUMString::from(msg);
-        block_on_task(async move { mllp.lock().await.send_message(&message, &endpoint).await })
+        block_on_task(async move { mllp.lock().await.send_message(&msg, &endpoint).await })
     }
 
     pub fn mllp_open_channels(mllp: SafeAsyncMLLP) -> RUMResult<MLLPChannels> {
