@@ -56,7 +56,8 @@ pub mod cli_utils {
     pub type CliDirectExecutor<Args: RUMCLIParser> = Box<dyn Fn(Args) -> RUMResult<()>>;
     pub type CliMessageExecutor<Args: RUMCLIParser, R: AsRUMSlice> = Box<dyn Fn(CliSTDInput, &Args) -> RUMResult<CliSTDOutput<R>>>;
 
-    const STD_IN_STEP_SIZE: usize = u16::MAX as usize * 4;
+    /// Largest whole number of pages that fits in a default 64KB Linux pipe buffer (15 * 4KB = 60KB).
+    const STD_IN_STEP_SIZE: usize = CPU_PAGE_SIZE * 15;
 
     pub enum CliProcessor<Args>
     where
@@ -78,19 +79,19 @@ pub mod cli_utils {
     ///
     /// ```
     /// use rumtk_core::cli::cli_utils::{read_stdin};
-    /// use rumtk_core::cpu::CPU_PAGE_SIZE;
     ///
-    /// let stdin_data = read_stdin(CPU_PAGE_SIZE).unwrap();
+    /// let stdin_data = read_stdin().unwrap();
     ///
     /// assert_eq!(stdin_data.len(), 0, "Returned data with {} size even though we expected 0 bytes!", stdin_data.len())
     /// ```
     ///
-    pub fn read_stdin(minimum_size: usize) -> RUMResult<CliSTDInput> {
+    pub fn read_stdin() -> RUMResult<CliSTDInput> {
         let mut locked = stdin().lock();
-        let mut stdin_buffer = CliSTDInput::with_capacity(minimum_size);
+        let mut stdin_buffer = CliSTDInput::with_capacity(100 * STD_IN_STEP_SIZE);
+        let mut total_bytes = 0;
 
         loop {
-            let s = read_some_stdin(&mut locked, &mut stdin_buffer)?;
+            let s = read_some_stdin(&mut locked, &mut stdin_buffer, total_bytes)?;
 
             // If we attempt the next read, it is likely to be a 0 byte read. Why does this matter?
             // Well, if the other end of the pipe is still open, the read call will stall in Rust's
@@ -152,8 +153,11 @@ pub mod cli_utils {
             if s == 0 {
                 break;
             }
+
+            total_bytes += s;
         }
 
+        stdin_buffer.truncate(total_bytes);
         Ok(stdin_buffer)
     }
 
@@ -171,28 +175,28 @@ pub mod cli_utils {
     /// use rumtk_core::base::RUMVec;
     ///
     /// let mut stdin_buffer = RUMVec::with_capacity(CPU_PAGE_SIZE);
-    /// let mut locked = stdin.lock();
-    /// let mut s = read_some_stdin(&mut locked, &mut stdin_buffer).unwrap();
-    /// let mut totas_s = s;
+    /// let mut locked = stdin().lock();
+    /// let mut s = read_some_stdin(&mut locked, &mut stdin_buffer, 0).unwrap();
+    /// let mut total_s = s;
     /// while s > 0 {
-    ///    s = read_some_stdin(&mut locked, &mut stdin_buffer).unwrap();
-    ///    totas_s += s;
+    ///    s = read_some_stdin(&mut locked, &mut stdin_buffer, total_s).unwrap();
+    ///    total_s += s;
     /// }
     ///
-    /// assert_eq!(totas_s, 0, "Returned data with {} size even though we expected 0 bytes!", totas_s)
+    /// assert_eq!(total_s, 0, "Returned data with {} size even though we expected 0 bytes!", total_s)
     /// ```
     ///
     #[inline(always)]
-    pub fn read_some_stdin(stdin: &mut StdinLock, buf: &mut BufferSlice) -> RUMResult<usize> {
-        let mut chunk: BufferChunk = [0; STD_IN_STEP_SIZE];
+    pub fn read_some_stdin(stdin: &mut StdinLock, buf: &mut BufferSlice, start: usize) -> RUMResult<usize> {
+        buf.resize(start + STD_IN_STEP_SIZE, 0);
 
-        //Read directly from std input
-        match stdin.read(&mut chunk[..]) {
-            Ok(s) => {
-                buf.extend_from_slice(&chunk[..s]);
-                Ok(s)
-            },
-            Err(e) => Err(rumtk_format!("Error writing to stdout because {}", e)),
+        //Read directly from std input into the destination buffer
+        match stdin.read(&mut buf[start..start + STD_IN_STEP_SIZE]) {
+            Ok(s) => Ok(s),
+            Err(e) => {
+                buf.truncate(start);
+                Err(rumtk_format!("Error reading from stdin because {}", e))
+            }
         }
     }
 
@@ -220,7 +224,7 @@ pub mod cli_utils {
         R: AsRUMSlice,
         PF: Fn(CliSTDInput, &Args) -> RUMResult<R>
     {
-        let stdin_msg = read_stdin(CPU_PAGE_SIZE * CPU_PAGE_SIZE)?;
+        let stdin_msg = read_stdin()?;
         if !stdin_msg.is_empty() {
             let out_data = processor(stdin_msg, args)?;
 
