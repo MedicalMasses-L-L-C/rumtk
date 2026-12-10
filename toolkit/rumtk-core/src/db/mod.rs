@@ -441,3 +441,52 @@ macro_rules! rumtk_sql_query {
         $crate::rumtk_sql_query!($connection, Select($query) $(, $args)*)
     }};
 }
+
+#[cfg(test)]
+mod db_tests {
+    use crate::db::{SQLConnectionOptions, SQLConnectionType};
+    use std::num::NonZero;
+
+    #[test]
+    fn test_sqlite_connection_string() {
+        let options = SQLConnectionOptions::new(SQLConnectionType::SQLite, None, None, None);
+        let options_uri = options.uri();
+
+        assert_eq!(options_uri, "sqlite::memory:", "Wrong uri for SQLite In-memory connection");
+    }
+
+    #[test]
+    fn test_sqlite_connection_string_with_db() {
+        let options = SQLConnectionOptions::new(SQLConnectionType::SQLite, Some("my.db".to_string()), None, None);
+        let options_uri = options.uri();
+
+        assert_eq!(options_uri, "sqlite:my.db", "Wrong uri for SQLite In-memory connection");
+    }
+
+    #[test]
+    fn test_sqlite_connection_string_with_db_with_options() {
+        let options = SQLConnectionOptions::new(
+            SQLConnectionType::SQLite,
+            Some("my.db".to_string()),
+            Some("mode=ro".to_string()),
+            None
+        );
+        let options_uri = options.uri();
+
+        assert_eq!(options_uri, "sqlite:my.db?mode=ro", "Wrong uri for SQLite In-memory connection");
+    }
+
+    #[test]
+    fn test_sqlite_connection_string_with_db_with_options_with_workers() {
+        let options = SQLConnectionOptions::new(
+            SQLConnectionType::SQLite,
+            Some("my.db".to_string()),
+            Some("mode=ro".to_string()),
+            Some(NonZero::new(4).unwrap())
+        );
+        let options_uri = options.uri();
+
+        assert_eq!(options_uri, "sqlite:my.db?mode=ro", "Wrong uri for SQLite In-memory connection");
+        assert_eq!(options.workers, Some(NonZero::new(4).unwrap()), "Wrong workers for SQLite In-memory connection");
+    }
+}

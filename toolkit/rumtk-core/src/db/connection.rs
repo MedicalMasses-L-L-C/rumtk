@@ -42,6 +42,17 @@ pub enum SQLConnectionType {
 /// Connection options struct to hold the connection type, connection string, and options for the SQL connection.
 /// We can then generate the correct URI for the SQL connection to configure the SQL driver.
 ///
+/// # Examples
+/// ## Usage
+/// ```
+/// use rumtk_core::db::{SQLConnectionOptions, SQLConnectionType};
+///
+/// let options = SQLConnectionOptions::new(SQLConnectionType::SQLite, None, None, None);
+/// let options_url = options.uri();
+///
+/// assert_eq!(options_url, "sqlite::memory:", "Wrong URI generated for SQLite connection");
+/// ```
+///
 #[derive(Debug, Clone, RUMSerJson, RUMDeJson, PartialEq)]
 pub struct SQLConnectionOptions {
     pub connection_type: SQLConnectionType,
@@ -74,17 +85,17 @@ impl SQLConnectionOptions {
     /// - `sqlite::memory:` (in-memory database)
     pub fn uri(&self) -> RUMString {
         let connection_type = match self.connection_type {
-            SQLConnectionType::SQLite => "sqlite",
-            SQLConnectionType::PostgreSQL => "postgresql",
-            SQLConnectionType::MySQL => "",
+            SQLConnectionType::SQLite => "sqlite:",
+            SQLConnectionType::PostgreSQL => "postgresql://",
+            SQLConnectionType::MySQL => "mysql://",
         };
         let connection = match &self.connection {
             Some(connection) => connection,
             None => "",
         };
         match &self.options {
-            Some(options) => rumtk_format!("{connection_type}:{connection}?{options}"),
-            None => rumtk_format!("{connection_type}:{connection}"),
+            Some(options) => rumtk_format!("{connection_type}{connection}?{options}"),
+            None => rumtk_format!("{connection_type}{connection}"),
         }
     }
 
