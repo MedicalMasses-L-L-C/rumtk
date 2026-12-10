@@ -57,7 +57,8 @@ pub mod cli_utils {
     pub type CliMessageExecutor<Args: RUMCLIParser, R: AsRUMSlice> = Box<dyn Fn(CliSTDInput, &Args) -> RUMResult<CliSTDOutput<R>>>;
 
     /// Largest whole number of pages that fits in a default 64KB Linux pipe buffer (15 * 4KB = 60KB).
-    const STD_IN_STEP_SIZE: usize = CPU_PAGE_SIZE * 15;
+    pub const STD_IN_STEP_SIZE: usize = CPU_PAGE_SIZE * 15;
+    pub const DEFAULT_ALLOCATION: usize = 100 * STD_IN_STEP_SIZE;
 
     pub enum CliProcessor<Args>
     where
@@ -78,20 +79,20 @@ pub mod cli_utils {
     /// ## Example
     ///
     /// ```
-    /// use rumtk_core::cli::cli_utils::{read_stdin};
+    /// use rumtk_core::cli::cli_utils::{read_stdin, DEFAULT_ALLOCATION, STD_IN_STEP_SIZE};
     ///
-    /// let stdin_data = read_stdin().unwrap();
+    /// let stdin_data = read_stdin(DEFAULT_ALLOCATION, STD_IN_STEP_SIZE).unwrap();
     ///
     /// assert_eq!(stdin_data.len(), 0, "Returned data with {} size even though we expected 0 bytes!", stdin_data.len())
     /// ```
     ///
-    pub fn read_stdin() -> RUMResult<CliSTDInput> {
+    pub fn read_stdin(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
         let mut locked = stdin().lock();
-        let mut stdin_buffer = CliSTDInput::with_capacity(100 * STD_IN_STEP_SIZE);
+        let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
         let mut total_bytes = 0;
 
         loop {
-            let s = read_some_stdin(&mut locked, &mut stdin_buffer, total_bytes)?;
+            let s = read_some_stdin(&mut locked, &mut stdin_buffer, total_bytes, allocation_step)?;
 
             // If we attempt the next read, it is likely to be a 0 byte read. Why does this matter?
             // Well, if the other end of the pipe is still open, the read call will stall in Rust's
@@ -176,10 +177,10 @@ pub mod cli_utils {
     ///
     /// let mut stdin_buffer = RUMVec::with_capacity(CPU_PAGE_SIZE);
     /// let mut locked = stdin().lock();
-    /// let mut s = read_some_stdin(&mut locked, &mut stdin_buffer, 0).unwrap();
+    /// let mut s = read_some_stdin(&mut locked, &mut stdin_buffer, 0, CPU_PAGE_SIZE).unwrap();
     /// let mut total_s = s;
     /// while s > 0 {
-    ///    s = read_some_stdin(&mut locked, &mut stdin_buffer, total_s).unwrap();
+    ///    s = read_some_stdin(&mut locked, &mut stdin_buffer, total_s, CPU_PAGE_SIZE).unwrap();
     ///    total_s += s;
     /// }
     ///
@@ -187,11 +188,11 @@ pub mod cli_utils {
     /// ```
     ///
     #[inline(always)]
-    pub fn read_some_stdin(stdin: &mut StdinLock, buf: &mut BufferSlice, start: usize) -> RUMResult<usize> {
-        buf.resize(start + STD_IN_STEP_SIZE, 0);
+    pub fn read_some_stdin(stdin: &mut StdinLock, buf: &mut BufferSlice, start: usize, allocation_step: usize) -> RUMResult<usize> {
+        buf.resize(start + allocation_step, 0);
 
         //Read directly from std input into the destination buffer
-        match stdin.read(&mut buf[start..start + STD_IN_STEP_SIZE]) {
+        match stdin.read(&mut buf[start..start + allocation_step]) {
             Ok(s) => Ok(s),
             Err(e) => {
                 buf.truncate(start);
@@ -224,7 +225,7 @@ pub mod cli_utils {
         R: AsRUMSlice,
         PF: Fn(CliSTDInput, &Args) -> RUMResult<R>
     {
-        let stdin_msg = read_stdin()?;
+        let stdin_msg = read_stdin(DEFAULT_ALLOCATION, STD_IN_STEP_SIZE)?;
         if !stdin_msg.is_empty() {
             let out_data = processor(stdin_msg, args)?;
 
@@ -352,13 +353,16 @@ pub mod macros {
     #[macro_export]
     macro_rules! rumtk_read_stdin {
         (  ) => {{
-            use $crate::cpu::CPU_PAGE_SIZE;
-            use $crate::cli::cli_utils::{read_stdin};
-            read_stdin(CPU_PAGE_SIZE * CPU_PAGE_SIZE)
+            use $crate::cli::cli_utils::{DEFAULT_ALLOCATION, STD_IN_STEP_SIZE};
+            rumtk_read_stdin!(DEFAULT_ALLOCATION, STD_IN_STEP_SIZE)
         }};
         ( $min_expected_size:expr ) => {{
+            use $crate::cli::cli_utils::{STD_IN_STEP_SIZE};
+            rumtk_read_stdin!($min_expected_size, STD_IN_STEP_SIZE)
+        }};
+        ( $min_expected_size:expr, $allocation_step:expr ) => {{
             use $crate::cli::cli_utils::{read_stdin};
-            read_stdin($min_expected_size)
+            read_stdin($min_expected_size, $allocation_step)
         }};
     }
 
