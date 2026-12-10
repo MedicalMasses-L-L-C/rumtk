@@ -64,7 +64,7 @@ communication and automation in medicine.
     - [ ] Toolkit Core Tests
     - [x] Async support
     - [x] Multithreaded support
-    - [ ] SQLite Bindings
+    - [x] SQLite Bindings
     - [x] PyO3 for extending message processing
     - [x] SIMD support?? [Maybe]
 - [ ] Healthcare Web Dashboard Library
