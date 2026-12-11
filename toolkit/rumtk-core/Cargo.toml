@@ -64,3 +64,5 @@ rand = "0.10.1"
 base64 = "0.22.1"
 maplit = "1.0.2"
 sqlx = { version = "0.9.1", features = ["default", "sqlite", "postgres", "mysql", "runtime-tokio"] }
+libc = { version = "0.2.191" }
+
