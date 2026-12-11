@@ -45,16 +45,24 @@ pub mod cli_utils {
     use crate::base::{RUMResult, RUMVec};
     use crate::cpu::CPU_PAGE_SIZE;
     use crate::strings::{rumtk_format, RUMString};
+    use crate::sys::io::{get_fd_flags, set_fd_flags, set_fd_nonblock};
     use crate::types::RUMCLIParser;
     use rumtk_arena::AsRUMSlice;
-    use std::io::{stdin, stdout, IsTerminal, Read, StdinLock, Write};
+    use std::io::{stdin, stdout, ErrorKind, IsTerminal, Read, StdinLock, Write};
+    use std::os::fd::AsRawFd;
+    #[cfg(any(target_os = "windows"))]
     use std::sync::mpsc::Receiver;
+    #[cfg(any(target_os = "windows"))]
     use std::sync::OnceLock;
+
+    use crate::rumtk_sleep;
+    #[cfg(any(target_os = "windows"))]
     use std::time::Duration;
 
     pub type BufferSlice = RUMVec<u8>;
     pub type CliSTDInput = RUMVec<u8>;
-    pub type CliSTDInputChunk = ([u8; STD_IN_STEP_SIZE], usize);
+    #[cfg(any(target_os = "windows"))]
+    pub type CliSTDInputChunk = ([u8; STD_IN_PIPE_BUFFER_SIZE], usize);
     pub type CliSTDOutput<R: AsRUMSlice> = R;
     pub type BufferChunk = [u8; STD_IN_STEP_SIZE];
     pub type CliDirectExecutor<Args: RUMCLIParser> = Box<dyn Fn(Args) -> RUMResult<()>>;
@@ -64,7 +72,12 @@ pub mod cli_utils {
     pub const STD_IN_STEP_SIZE: usize = CPU_PAGE_SIZE * 15;
     pub const DEFAULT_ALLOCATION: usize = CPU_PAGE_SIZE * CPU_PAGE_SIZE;
 
+    #[cfg(any(target_os = "windows"))]
+    pub const STD_IN_PIPE_BUFFER_SIZE: usize = CPU_PAGE_SIZE;
+
+    #[cfg(any(target_os = "windows"))]
     static mut STDIN_CHANNEL: Option<Receiver<RUMResult<CliSTDInputChunk>>> = None;
+    #[cfg(any(target_os = "windows"))]
     static mut STDIN_READER: OnceLock<std::thread::JoinHandle<()>> = OnceLock::new();
 
     pub enum CliProcessor<Args>
@@ -76,6 +89,7 @@ pub mod cli_utils {
 
     }
 
+    #[cfg(any(target_os = "windows"))]
     fn init_piped_stdin() -> &'static Receiver<RUMResult<CliSTDInputChunk>> {
         unsafe {
             if STDIN_CHANNEL.is_none() {
@@ -85,9 +99,10 @@ pub mod cli_utils {
 
                 let _ = STDIN_READER.get_or_init(move || {
                     std::thread::spawn(move || {
-                        let mut slice = [0u8; STD_IN_STEP_SIZE];
+                        let mut slice = [0u8; STD_IN_PIPE_BUFFER_SIZE];
+                        let mut locked = stdin().lock();
                         loop {
-                            match stdin().lock().read(&mut slice) {
+                            match locked.read(&mut slice) {
                                 Ok(0) => continue,
                                 Ok(n) => {
                                     tx.send(Ok((slice.clone(), n))).unwrap();
@@ -131,16 +146,46 @@ pub mod cli_utils {
         }
     }
 
+    #[cfg(any(target_family = "unix", target_os = "linux", target_os = "macos"))]
+    pub fn read_stdin_nonblocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
+        // Piped mode, we do not want to be blocked by a read so spawn a separate thread to queue discrete messages.
+        let mut locked = stdin().lock();
+        let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
+        let mut total_bytes = 0;
+
+        while (total_bytes == 0) {
+            total_bytes = read_some_stdin_nonblocking(&mut locked, &mut stdin_buffer, total_bytes, allocation_step)?;
+        }
+
+        let fd = locked.as_raw_fd();
+        let flags = unsafe { get_fd_flags(fd) };
+        unsafe { set_fd_nonblock(fd, flags) };
+        loop {
+            let s = read_some_stdin_nonblocking(&mut locked, &mut stdin_buffer, total_bytes, allocation_step)?;
+            if s == 0 {
+                break;
+            }
+
+            total_bytes += s;
+        }
+        unsafe { set_fd_flags(fd, flags) };
+
+        stdin_buffer.truncate(total_bytes);
+        Ok(stdin_buffer)
+    }
+
+    #[cfg(any(target_os = "windows"))]
     pub fn read_stdin_nonblocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
         // Piped mode, we do not want to be blocked by a read so spawn a separate thread to queue discrete messages.
         let rx = init_piped_stdin();
         let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
         let mut total_bytes = 0;
+        let timeout = Duration::from_micros(500);
 
         match rx.recv() {
             Ok(msg) => {
                 let (chunk, chunk_s) = msg?;
-                stdin_buffer.extend(chunk);
+                stdin_buffer.extend(&chunk[..chunk_s]);
                 total_bytes += chunk_s;
             },
             Err(_) => {
@@ -150,13 +195,13 @@ pub mod cli_utils {
         };
 
         loop {
-            match rx.recv_timeout(Duration::from_nanos(1)) {
+            match rx.recv_timeout(timeout.clone()) {
                 Ok(msg) => {
                     let (chunk, chunk_s) = msg?;
-                    stdin_buffer.extend(chunk);
+                    stdin_buffer.extend(&chunk[..chunk_s]);
                     total_bytes += chunk_s;
                 },
-                Err(_) => {
+                Err(e) => {
                     stdin_buffer.truncate(total_bytes);
                     return Ok(stdin_buffer)
                 }
@@ -229,7 +274,7 @@ pub mod cli_utils {
             // Read 41974 bytes
             // Read 0 bytes
             // Total: 2331637 => 2.2MB
-            if s < allocation_step {
+            if s == 0 {
                 break;
             }
 
@@ -279,6 +324,63 @@ pub mod cli_utils {
         }
     }
 
+
+
+    ///
+    /// Consumes the incoming buffer in chunks of [CPU_SIMD_64_SIZE](crate::cpu::CPU_SIMD_64_SIZE) bytes size.
+    ///
+    /// ## Example
+    ///
+    /// ```
+    /// use std::io::stdin;
+    /// use std::io::prelude::*;
+    /// use std::process::{Command, Stdio};
+    /// use rumtk_core::cli::cli_utils::{read_some_stdin_nonblocking};
+    /// use rumtk_core::cpu::CPU_PAGE_SIZE;
+    /// use rumtk_core::base::RUMVec;
+    ///
+    /// let mut stdin_buffer = RUMVec::with_capacity(CPU_PAGE_SIZE);
+    /// let mut locked = stdin().lock();
+    /// let mut s = read_some_stdin_nonblocking(&mut locked, &mut stdin_buffer, 0, CPU_PAGE_SIZE).unwrap();
+    /// let mut total_s = s;
+    /// while s > 0 {
+    ///    s = read_some_stdin_nonblocking(&mut locked, &mut stdin_buffer, total_s, CPU_PAGE_SIZE).unwrap();
+    ///    total_s += s;
+    /// }
+    ///
+    /// assert_eq!(total_s, 0, "Returned data with {} size even though we expected 0 bytes!", total_s)
+    /// ```
+    ///
+    #[cfg(any(target_family = "unix", target_os = "linux", target_os = "macos"))]
+    #[inline(always)]
+    pub fn read_some_stdin_nonblocking(stdin: &mut StdinLock, buf: &mut BufferSlice, start: usize, allocation_step: usize) -> RUMResult<usize> {
+        let mut timeout = 0;
+        let mut byte_count = 0;
+        buf.resize(start + allocation_step, 0);
+
+        //Read directly from std input into the destination buffer
+        while timeout < 500 {
+            match stdin.read(&mut buf[start..start + allocation_step]) {
+                Ok(s) => {
+                    byte_count = s;
+                    break;
+                } ,
+                Err(ref e) if e.kind() == ErrorKind::WouldBlock => {
+                    rumtk_sleep!(0.000000001);
+                    timeout += 1;
+                    continue;
+                },
+                Err(e) => {
+                    buf.truncate(start);
+                    return Err(rumtk_format!("Error reading from stdin because {}", e));
+                }
+            };
+        }
+
+        buf.truncate(start + byte_count);
+        Ok(byte_count)
+    }
+
     ///
     /// Writes [RUMBuffer] to `stdout`.
     ///
@@ -305,6 +407,7 @@ pub mod cli_utils {
     {
         let stdin_msg = read_stdin(DEFAULT_ALLOCATION, STD_IN_STEP_SIZE)?;
         if !stdin_msg.is_empty() {
+            eprintln!("Processing message of length: {} KB", stdin_msg.len() / 1024);
             let out_data = processor(stdin_msg, args)?;
 
             write_stdout(out_data)?;
