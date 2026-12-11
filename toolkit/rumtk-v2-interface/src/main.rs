@@ -21,7 +21,7 @@
 use rumtk_core::base::RUMResult;
 use rumtk_core::dependencies::clap;
 use rumtk_core::net::tcp::LOCALHOST;
-use rumtk_core::strings::{RUMArrayConversions, RUMString};
+use rumtk_core::strings::RUMString;
 use rumtk_core::types::RUMCLIParser;
 use rumtk_core::{rumtk_cli_process, rumtk_read_stdin, rumtk_write_stdout};
 use rumtk_hl7_v2::hl7_v2_mllp::mllp_v2::{SafeAsyncMLLP, SafeMLLPChannel, MLLP_FILTER_POLICY};
@@ -37,7 +37,7 @@ fn outbound_send(channel: &SafeMLLPChannel) -> RUMResult<()> {
         return channel
             .lock()
             .unwrap()
-            .send_message(&stdin_msg.as_slice().to_string()?);
+            .send_message(stdin_msg);
     }
     Ok(())
 }
@@ -46,7 +46,7 @@ fn outbound_loop(channel: &SafeMLLPChannel) {
     loop {
         match outbound_send(channel) {
             Ok(()) => continue,
-            Err(e) => println!("{}", e), // TODO: missing log call
+            Err(e) => eprintln!("{}", e), // TODO: missing log call
         };
     }
 }
@@ -67,7 +67,7 @@ fn inbound_loop(listener: &SafeAsyncMLLP) {
     loop {
         match inbound_receive(listener) {
             Ok(()) => continue,
-            Err(e) => println!("{}", e), // TODO: missing log call
+            Err(e) => eprintln!("{}", e), // TODO: missing log call
         }
     }
 }

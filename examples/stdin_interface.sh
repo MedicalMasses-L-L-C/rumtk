@@ -18,14 +18,16 @@
 #     You should have received a copy of the GNU General Public License
 #     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
+source ./examples/utils/tests.sh
 OUTPUT="./demo/tmp/interface/$(uuidgen | tr '[:upper:]' '[:lower:]').out"
 
+echo "Running STD Interface test..."
 echo "Setting up Interface Chain"
-./target/release/rumtk-v2-interface --port 55555 --local > "$OUTPUT" &
-sleep 1
+./target/release/rumtk-v2-interface --port 45555 --local > "$OUTPUT" &
+sleep 5
 
 echo "Pushing Message through PIPEs!"
-cat ./examples/hl7/sample_hl7.hl7 | ./target/release/rumtk-v2-interface --outbound --local --port 55555
+cat ./examples/hl7/sample_hl7.hl7 | ./target/release/rumtk-v2-interface --outbound --local --port 45555
 
 echo "Clean up"
 sleep 10
@@ -36,19 +38,4 @@ cat "$OUTPUT"
 sleep 1
 
 echo ""
-echo "Output"
-#(jq -S . ./examples/hl7/sample_hl7.json) for JSON inputs
-DIFF=$( diff <(cat ./examples/hl7/sample_hl7.hl7) <(cat "$OUTPUT") )
-
-if [ "$DIFF" != "" ]; then
-    echo "Values mismatch!"
-    echo ">>>>>>>>>>>>>>>>Input"
-    cat -A ./examples/hl7/sample_hl7.hl7
-    echo ""
-    echo ">>>>>>>>>>>>>>>>Output"
-    cat -A "$OUTPUT"
-    echo ""
-    echo ">>>>>>>>>>>>>>>>Diff"
-    echo "$DIFF"
-    exit 69
-fi
+check_diff "$OUTPUT" ./examples/hl7/sample_hl7.hl7

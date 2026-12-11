@@ -21,10 +21,12 @@
 echo "Resetting work directory..."
 rm -rf ./demo/tmp/interface/*.out
 rm -rf ./demo/tmp/interface/*.log
+rm -rf ./demo/tmp/*.out
+rm -rf ./demo/tmp/*.log
 
 echo "Running Tests..."
-echo "Running STD Interface test..."
-./examples/stdin_interface.sh
-sleep 5
-echo "Running Echo Interface test..."
-#./examples/echo_interface.sh
+./examples/stdin_interface.sh || exit 69
+sleep 1
+./examples/echo_interface.sh || exit 69
+sleep 1
+./examples/example_usages.sh || exit 69
