@@ -140,13 +140,11 @@ pub mod cli_utils {
         match rx.recv() {
             Ok(msg) => {
                 let (chunk, chunk_s) = msg?;
-                eprintln!("Received chunk of size {}", chunk_s);
                 stdin_buffer.extend(chunk);
                 total_bytes += chunk_s;
             },
             Err(_) => {
                 stdin_buffer.truncate(total_bytes);
-                eprintln!("Buffer size {}", stdin_buffer.len());
                 return Ok(stdin_buffer)
             }
         };
