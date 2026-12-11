@@ -17,7 +17,7 @@ debug = true
 strip = false
 
 [dependencies]
-rumtk-web = { version = "0.11.0-rc2", path = "../rumtk-web" }
+rumtk-web = { version = "0.11.0-rc3", path = "../rumtk-web" }
 clap = { version = "4.6.7", features = ["derive"] }
 askama = "0.16.0"
 serde = { version = "1.0.229", features = ["derive", "std"] }
