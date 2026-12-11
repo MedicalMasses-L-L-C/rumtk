@@ -70,6 +70,8 @@ pub mod cli_utils {
 
     /// Largest whole number of pages that fits in a default 64KB Linux pipe buffer (15 * 4KB = 60KB).
     pub const STD_IN_STEP_SIZE: usize = CPU_PAGE_SIZE * 15;
+    pub const STD_IN_NONBLOCKING_TIMEOUT: usize = 500;
+    pub const STD_IN_NONBLOCKING_SLEEP_TICK: f64 = 0.000000001;
     pub const DEFAULT_ALLOCATION: usize = CPU_PAGE_SIZE * CPU_PAGE_SIZE;
 
     #[cfg(any(target_os = "windows"))]
@@ -89,6 +91,11 @@ pub mod cli_utils {
 
     }
 
+    ///
+    /// Function to initialize piped stdin for Windows. It sets up the background thread that calls
+    /// the standard blocking read function until blocking. At each read, it sends the chunk back to the
+    /// main thread via the multiple producer single consumer queue.
+    ///
     #[cfg(any(target_os = "windows"))]
     fn init_piped_stdin() -> &'static Receiver<RUMResult<CliSTDInputChunk>> {
         unsafe {
@@ -146,6 +153,31 @@ pub mod cli_utils {
         }
     }
 
+    ///
+    /// Implementation of nonblocking read function for Unix-like systems.
+    ///
+    /// It uses `libc::fcntl` to set the file descriptor to non-blocking mode, then reads from stdin
+    /// using `read`.
+    ///
+    /// This function is necessary so CLI tools can be piped into each other and have messages flow
+    /// through them like a true pipeline.
+    ///
+    /// The performance of this function is close to regular blocking with the addition of at least
+    /// [STD_IN_NONBLOCKING_TIMEOUT](STD_IN_NONBLOCKING_TIMEOUT) nanoseconds
+    /// ([STD_IN_NONBLOCKING_SLEEP_TICK](STD_IN_NONBLOCKING_SLEEP_TICK)).
+    ///
+    /// ***This function does block until data becomes available. Subsequent reads are in nonblocking mode.***
+    ///
+    /// ## Example
+    ///
+    /// ```no_run
+    /// use rumtk_core::cli::cli_utils::{read_stdin_nonblocking, DEFAULT_ALLOCATION, STD_IN_STEP_SIZE};
+    ///
+    /// let stdin_data = read_stdin_nonblocking(DEFAULT_ALLOCATION, STD_IN_STEP_SIZE).unwrap();
+    ///
+    /// assert_eq!(stdin_data.len(), 0, "Returned data with {} size even though we expected 0 bytes!", stdin_data.len())
+    /// ```
+    ///
     #[cfg(any(target_family = "unix", target_os = "linux", target_os = "macos"))]
     pub fn read_stdin_nonblocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
         // Piped mode, we do not want to be blocked by a read so spawn a separate thread to queue discrete messages.
@@ -174,13 +206,31 @@ pub mod cli_utils {
         Ok(stdin_buffer)
     }
 
+
+    ///
+    /// Implementation of nonblocking read function for Windows systems.
+    ///
+    /// It uses the multiple producer single consumer (MPSC) pattern to receive discrete messages.
+    ///
+    ///
+    /// This function is necessary so CLI tools can be piped into each other and have messages flow
+    /// through them like a true pipeline.
+    ///
+    /// The performance of this function is a couple milliseconds slower than the regular blocking
+    /// call to read.
+    ///
+    /// We use a timeout value of 500 ([STD_IN_NONBLOCKING_TIMEOUT](STD_IN_NONBLOCKING_TIMEOUT)) microseconds
+    /// as the message boundary.
+    ///
+    /// ***This function does block until data becomes available. Subsequent reads are in nonblocking mode.***
+    ///
     #[cfg(any(target_os = "windows"))]
     pub fn read_stdin_nonblocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
         // Piped mode, we do not want to be blocked by a read so spawn a separate thread to queue discrete messages.
         let rx = init_piped_stdin();
         let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
         let mut total_bytes = 0;
-        let timeout = Duration::from_micros(500);
+        let timeout = Duration::from_micros(STD_IN_NONBLOCKING_TIMEOUT);
 
         match rx.recv() {
             Ok(msg) => {
@@ -209,6 +259,26 @@ pub mod cli_utils {
         }
     }
 
+    ///
+    /// Default blocking STDIN read function. It is as fast as the kernel allows reading data.
+    /// It is configurable in terms of how many bytes to pre-allocate and the size of the read
+    /// chunk sizes.
+    ///
+    /// This function does not permit tools to pipe into each other in that the blocking nature
+    /// of the next read on the receiver end prevents it from returning the data back to the caller
+    /// effectively stalling the pipeline. Why? Because unlike sockets, pipes are blocking by default
+    /// and lack a mechanism to timeout or peek ahead for queued data.
+    ///
+    /// ## Example
+    ///
+    /// ```
+    /// use rumtk_core::cli::cli_utils::{read_stdin_blocking, DEFAULT_ALLOCATION, STD_IN_STEP_SIZE};
+    ///
+    /// let stdin_data = read_stdin_blocking(DEFAULT_ALLOCATION, STD_IN_STEP_SIZE).unwrap();
+    ///
+    /// assert_eq!(stdin_data.len(), 0, "Returned data with {} size even though we expected 0 bytes!", stdin_data.len())
+    /// ```
+    ///
     pub fn read_stdin_blocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
         let mut locked = stdin().lock();
         let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
@@ -286,7 +356,9 @@ pub mod cli_utils {
     }
 
     ///
-    /// Consumes the incoming buffer in chunks of [CPU_SIMD_64_SIZE](crate::cpu::CPU_SIMD_64_SIZE) bytes size.
+    /// Consumes the incoming buffer in chunks of `allocation_step` bytes size.
+    ///
+    /// This helper calls read and thus blocks if no data is available.
     ///
     /// ## Example
     ///
@@ -327,7 +399,9 @@ pub mod cli_utils {
 
 
     ///
-    /// Consumes the incoming buffer in chunks of [CPU_SIMD_64_SIZE](crate::cpu::CPU_SIMD_64_SIZE) bytes size.
+    /// Consumes the incoming buffer in chunks of `allocation_step` bytes size.
+    ///
+    /// This helper assumes that stdin was already pre-configured in nonblocking mode.
     ///
     /// ## Example
     ///
@@ -359,14 +433,14 @@ pub mod cli_utils {
         buf.resize(start + allocation_step, 0);
 
         //Read directly from std input into the destination buffer
-        while timeout < 500 {
+        while timeout < STD_IN_NONBLOCKING_TIMEOUT {
             match stdin.read(&mut buf[start..start + allocation_step]) {
                 Ok(s) => {
                     byte_count = s;
                     break;
                 } ,
                 Err(ref e) if e.kind() == ErrorKind::WouldBlock => {
-                    rumtk_sleep!(0.000000001);
+                    rumtk_sleep!(STD_IN_NONBLOCKING_SLEEP_TICK);
                     timeout += 1;
                     continue;
                 },
