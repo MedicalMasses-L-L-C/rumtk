@@ -965,6 +965,7 @@ pub mod mllp_v2_helpers {
 /// ```
 ///     use std::thread;
 ///     use rumtk_core::base::RUMResult;
+///     use rumtk_core::net::tcp::RUMNetMessage;
 ///     use rumtk_core::rumtk_sleep;
 ///     use rumtk_core::strings::{rumtk_format, RUMString};
 ///     use rumtk_core::strings::RUMArrayConversions;
@@ -977,9 +978,9 @@ pub mod mllp_v2_helpers {
 ///     let safe_listener = rumtk_v2_mllp_listen!(port, MLLP_FILTER_POLICY::None, true).unwrap();
 ///
 ///     let send_h = thread::spawn(|| -> RUMResult<()> {
-///         let message = RUMString::from("Hello World");
+///         let message = RUMNetMessage::from("Hello World");
 ///         let safe_client = rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None).unwrap();
-///         Ok(rumtk_v2_mllp_send!(&safe_client, "", &message.clone())?)
+///         Ok(rumtk_v2_mllp_send!(&safe_client, "", message)?)
 ///     });
 ///
 ///     let mut client_ids = rumtk_v2_mllp_get_client_ids!(safe_listener).unwrap();
@@ -1378,6 +1379,7 @@ pub mod mllp_v2_api {
     ///
     /// # Example Usage
     /// ```no_run
+    ///     use rumtk_core::net::tcp::RUMNetMessage;
     ///     use rumtk_core::strings::RUMString;
     ///     use rumtk_hl7_v2::hl7_v2_mllp::mllp_v2::{MLLP_FILTER_POLICY};
     ///     use rumtk_hl7_v2::{rumtk_v2_mllp_listen, rumtk_v2_mllp_connect, rumtk_v2_mllp_receive, rumtk_v2_mllp_get_client_ids, rumtk_v2_mllp_get_ip_port};
@@ -1417,10 +1419,11 @@ pub mod mllp_v2_api {
     ///
     /// # Example Usage
     /// ```no_run
+    ///     use rumtk_core::net::tcp::RUMNetMessage;
     ///     use rumtk_core::strings::RUMString;
     ///     use rumtk_hl7_v2::hl7_v2_mllp::mllp_v2::{MLLP_FILTER_POLICY};
     ///     use rumtk_hl7_v2::{rumtk_v2_mllp_listen, rumtk_v2_mllp_connect, rumtk_v2_mllp_send, rumtk_v2_mllp_get_client_ids, rumtk_v2_mllp_get_ip_port};
-    ///     let message = RUMString::from("Hello World");
+    ///     let message = RUMNetMessage::from("Hello World");
     ///     let safe_listener = rumtk_v2_mllp_listen!(MLLP_FILTER_POLICY::None, true).unwrap();
     ///     let (ip, port) = rumtk_v2_mllp_get_ip_port!(safe_listener).unwrap();
     ///     let safe_client = rumtk_v2_mllp_connect!(port, MLLP_FILTER_POLICY::None).unwrap();
@@ -1430,7 +1433,7 @@ pub mod mllp_v2_api {
     ///     // to process send, receive, ack/nack loops on the message, so they timeout awaiting.
     ///     // This is ok because this is only an example that is also used to confirm that the
     ///     // macro is working at all!
-    ///     match rumtk_v2_mllp_send!(&safe_client, client_id.as_str(), message.as_str()) {
+    ///     match rumtk_v2_mllp_send!(&safe_client, client_id.as_str(), message) {
     ///         Ok(e) => panic!("MLLP send work when it shouldn't have!"),
     ///         Err(e) => ()
     ///     }

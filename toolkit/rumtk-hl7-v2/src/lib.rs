@@ -65,6 +65,7 @@ mod tests {
     use rumtk_core::buffers::*;
     use rumtk_core::buffers::{buffer_find, buffer_find_instances, buffer_replace, buffer_replace_in_place, buffer_to_str, RUMBufferIteratorExt};
     use rumtk_core::cpu::{cpu_collect, CPUTokenIndexCollection, CPU_SEARCH_WINDOW_256_SIZE};
+    use rumtk_core::net::tcp::RUMNetMessage;
     use rumtk_core::regex::{string_search_named_captures, SearchGroups};
     use rumtk_core::serde::{from_json, to_json, RUMDeJson, RUMSerJson};
     use rumtk_core::strings::{rumtk_format, string_escape, AsStr, RUMArrayConversions, RUMString, StringUtils, ASCII_ESCAPE_PREFIX_DEFAULT};
@@ -1096,7 +1097,7 @@ mod tests {
 
     #[test]
     fn test_mllp_encode() {
-        let expected_message = RUMString::from("I ❤ my wife!");
+        let expected_message = RUMNetMessage::from("I ❤ my wife!");
         let encoded = mllp_encode(&expected_message);
         let payload = &encoded[1..encoded.len() - 2];
 
@@ -1115,12 +1116,12 @@ mod tests {
         );
 
         assert_eq!(
-            expected_message,
+            expected_message.to_string().unwrap(),
             payload.to_string().unwrap(),
             "{}",
             rumtk_format!(
                 "Malformed payload! Expected: {} Found: {}",
-                expected_message,
+                expected_message.to_string().unwrap(),
                 payload.to_string().unwrap()
             )
         );
@@ -1128,7 +1129,7 @@ mod tests {
 
     #[test]
     fn test_mllp_decode() {
-        let expected_message = RUMString::from("I ❤ my wife!");
+        let expected_message = RUMNetMessage::from("I ❤ my wife!");
         let message_size = expected_message.len();
         let encoded = mllp_encode(&expected_message);
         let encoded_size = encoded.len();
@@ -1145,16 +1146,16 @@ mod tests {
         assert_eq!(
             decoded_size, message_size,
             "Incorrect decoded message size! Expected: {} Got: {}",
-            expected_message, decoded
+            expected_message.to_string().unwrap(), decoded
         );
 
         assert_eq!(
-            expected_message,
+            expected_message.to_string().unwrap(),
             decoded,
             "{}",
             rumtk_format!(
                 "Malformed decoded message! Expected: {} Found: {}",
-                expected_message,
+                expected_message.to_string().unwrap(),
                 decoded
             )
         );
@@ -1223,14 +1224,14 @@ mod tests {
 
         let send_h = spawn(move || -> RUMResult<()> {
             t2.recv().unwrap();
-            let message = RUMString::from("Hello World");
+            let message = RUMNetMessage::from("Hello World");
             let mut safe_client_attempt = rumtk_v2_mllp_connect!(PORT, MLLP_FILTER_POLICY::None);
 
             let safe_client = safe_client_attempt?;
             let (ip, port) = rumtk_v2_mllp_get_ip_port!(&safe_client)?;
             let endpoint = rumtk_format!("{}:{}", ip, port);
             println!("Send thread completed!");
-            let send = rumtk_v2_mllp_send!(&safe_client, &endpoint, &message);
+            let send = rumtk_v2_mllp_send!(&safe_client, &endpoint, message);
             rumtk_sleep!(0.1);
             Ok(())
         });
@@ -1346,11 +1347,11 @@ mod tests {
             let mut server_channels = rumtk_v2_mllp_iter_channels!(safe_client).unwrap();
             let mut server_channel = server_channels.get_mut(0).unwrap().clone();
 
-            let message_copy = RUMString::from("I ❤ my wife!");
+            let message_copy = RUMNetMessage::from("I ❤ my wife!");
             server_channel
                 .lock()
                 .unwrap()
-                .send_message(&message_copy)
+                .send_message(message_copy)
                 .expect("Send was expected to succeed!");
             t1.send(true).expect("Signal of main thread to resume!");
         });
@@ -1418,7 +1419,7 @@ mod tests {
             server_channel
                 .lock()
                 .unwrap()
-                .send_message(HL7_V2_PDF_MESSAGE)
+                .send_message(HL7_V2_PDF_MESSAGE.into())
                 .unwrap();
             t1.send(safe_client).unwrap();
         });
@@ -1468,7 +1469,7 @@ mod tests {
         let value = client_id_copy.clone();
         let echo_thread = spawn(move || {
             println!("Sending echo message!");
-            rumtk_v2_mllp_send!(safe_listener_copy2, &value, HL7_V2_PDF_MESSAGE).unwrap();
+            rumtk_v2_mllp_send!(safe_listener_copy2, &value, HL7_V2_PDF_MESSAGE.into()).unwrap();
             println!("Sent echo message!");
         });
         rumtk_sleep!(1);

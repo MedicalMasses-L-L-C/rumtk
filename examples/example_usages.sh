@@ -22,13 +22,13 @@ source ./examples/utils/tests.sh
 
 echo "Running read V2, parse V2 test..."
 OUTPUT="./demo/tmp/$(uuidgen | tr '[:upper:]' '[:lower:]').out"
-cat ./examples/hl7/sanitized_large_message.v2 | ./target/release/rumtk-hl7-v2-parse &> "$OUTPUT"
-check_diff "$OUTPUT" ./examples/hl7/large_parsed_message.v2
+cat ./examples/hl7/sanitized_large_message.v2 | ./target/release/rumtk-hl7-v2-parse > "$OUTPUT"
+check_diff "$OUTPUT" ./examples/hl7/large_parsed_message.parsed
 
 echo "Running read V2, parse V2, parse back to RAW V2 test..."
 OUTPUT="./demo/tmp/$(uuidgen | tr '[:upper:]' '[:lower:]').out"
-cat ./examples/hl7/sanitized_large_message.v2 | ./target/release/rumtk-hl7-v2-parse | ./target/release/rumtk-hl7-v2-parse &> "$OUTPUT"
-check_diff "$OUTPUT" ./examples/hl7/large_generated_message.v2
+cat ./examples/hl7/sanitized_large_message.v2 | ./target/release/rumtk-hl7-v2-parse | ./target/release/rumtk-hl7-v2-parse > "$OUTPUT"
+check_diff "$OUTPUT" ./examples/hl7/sanitized_generated_large_message.v2
 
 
 
