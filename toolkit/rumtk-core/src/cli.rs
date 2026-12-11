@@ -47,10 +47,14 @@ pub mod cli_utils {
     use crate::strings::{rumtk_format, RUMString};
     use crate::types::RUMCLIParser;
     use rumtk_arena::AsRUMSlice;
-    use std::io::{stdin, stdout, Read, StdinLock, Write};
+    use std::io::{stdin, stdout, IsTerminal, Read, StdinLock, Write};
+    use std::sync::mpsc::Receiver;
+    use std::sync::OnceLock;
+    use std::time::Duration;
 
     pub type BufferSlice = RUMVec<u8>;
     pub type CliSTDInput = RUMVec<u8>;
+    pub type CliSTDInputChunk = ([u8; STD_IN_STEP_SIZE], usize);
     pub type CliSTDOutput<R: AsRUMSlice> = R;
     pub type BufferChunk = [u8; STD_IN_STEP_SIZE];
     pub type CliDirectExecutor<Args: RUMCLIParser> = Box<dyn Fn(Args) -> RUMResult<()>>;
@@ -58,7 +62,10 @@ pub mod cli_utils {
 
     /// Largest whole number of pages that fits in a default 64KB Linux pipe buffer (15 * 4KB = 60KB).
     pub const STD_IN_STEP_SIZE: usize = CPU_PAGE_SIZE * 15;
-    pub const DEFAULT_ALLOCATION: usize = 100 * STD_IN_STEP_SIZE;
+    pub const DEFAULT_ALLOCATION: usize = CPU_PAGE_SIZE * CPU_PAGE_SIZE;
+
+    static mut STDIN_CHANNEL: Option<Receiver<RUMResult<CliSTDInputChunk>>> = None;
+    static mut STDIN_READER: OnceLock<std::thread::JoinHandle<()>> = OnceLock::new();
 
     pub enum CliProcessor<Args>
     where
@@ -69,8 +76,35 @@ pub mod cli_utils {
 
     }
 
+    fn init_piped_stdin() -> &'static Receiver<RUMResult<CliSTDInputChunk>> {
+        unsafe {
+            if STDIN_CHANNEL.is_none() {
+                let (tx, rx) = std::sync::mpsc::channel::<RUMResult<CliSTDInputChunk>>();
+
+                STDIN_CHANNEL = Some(rx);
+
+                let _ = STDIN_READER.get_or_init(move || {
+                    std::thread::spawn(move || {
+                        let mut slice = [0u8; STD_IN_STEP_SIZE];
+                        loop {
+                            match stdin().lock().read(&mut slice) {
+                                Ok(0) => continue,
+                                Ok(n) => {
+                                    tx.send(Ok((slice.clone(), n))).unwrap();
+                                }
+                                Err(e) => tx.send(Err(rumtk_format!("Error reading from stdin because {}", e))).unwrap(),
+                            }
+                        }
+                    })
+                });
+            }
+
+            STDIN_CHANNEL.as_ref().unwrap()
+        }
+    }
+
     ///
-    /// Consumes the incoming buffer in chunks of [CPU_PAGE_SIZE](CPU_PAGE_SIZE) bytes size
+    /// Consumes the incoming buffer in chunks of [STD_IN_STEP_SIZE](STD_IN_STEP_SIZE) bytes size
     /// until no more bytes are present.
     ///
     /// To avoid calling a blocking read, we check if the read yielded an amount of bytes fewer than
@@ -87,6 +121,52 @@ pub mod cli_utils {
     /// ```
     ///
     pub fn read_stdin(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
+        eprintln!("Running in non-interactive mode? => {}", !stdin().is_terminal());
+        if stdin().is_terminal() {
+            // Interactive terminal mode, we can afford to block the main thread.
+            read_stdin_blocking(minimum_allocation, allocation_step)
+        } else {
+            // Piped mode, we do not want to be blocked by a read so spawn a separate thread to queue discrete messages.
+            read_stdin_nonblocking(minimum_allocation, allocation_step)
+        }
+    }
+
+    pub fn read_stdin_nonblocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
+        // Piped mode, we do not want to be blocked by a read so spawn a separate thread to queue discrete messages.
+        let rx = init_piped_stdin();
+        let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
+        let mut total_bytes = 0;
+
+        match rx.recv() {
+            Ok(msg) => {
+                let (chunk, chunk_s) = msg?;
+                eprintln!("Received chunk of size {}", chunk_s);
+                stdin_buffer.extend(chunk);
+                total_bytes += chunk_s;
+            },
+            Err(_) => {
+                stdin_buffer.truncate(total_bytes);
+                eprintln!("Buffer size {}", stdin_buffer.len());
+                return Ok(stdin_buffer)
+            }
+        };
+
+        loop {
+            match rx.recv_timeout(Duration::from_nanos(1)) {
+                Ok(msg) => {
+                    let (chunk, chunk_s) = msg?;
+                    stdin_buffer.extend(chunk);
+                    total_bytes += chunk_s;
+                },
+                Err(_) => {
+                    stdin_buffer.truncate(total_bytes);
+                    return Ok(stdin_buffer)
+                }
+            };
+        }
+    }
+
+    pub fn read_stdin_blocking(minimum_allocation: usize, allocation_step: usize) -> RUMResult<CliSTDInput> {
         let mut locked = stdin().lock();
         let mut stdin_buffer = CliSTDInput::with_capacity(minimum_allocation);
         let mut total_bytes = 0;
@@ -151,7 +231,7 @@ pub mod cli_utils {
             // Read 41974 bytes
             // Read 0 bytes
             // Total: 2331637 => 2.2MB
-            if s == 0 {
+            if s < allocation_step {
                 break;
             }
 
